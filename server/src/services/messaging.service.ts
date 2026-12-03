@@ -1,10 +1,11 @@
-import { Conversation, Message, User } from '../models'
+import { Conversation, Message, Notification, User } from '../models'
 import {
   CreateConversationInput,
   SendMessageInput,
 } from '../types/phase4.schema'
 import { AppError } from '../utils/AppError'
 import { toObjectId } from '../utils/objectId'
+import { createNotificationSafely } from './notification.service'
 
 export const getOrCreateConversation = async (
   currentUserId: string,
@@ -105,6 +106,35 @@ export const sendMessage = async (
 
   conversation.last_message_at = new Date()
   await conversation.save()
+
+  // Keep one unread message notification per conversation instead of one
+  // notification for every chat message.
+  const recipientIds = conversation.participants
+    .map((participant) => participant.toString())
+    .filter((participantId) => participantId !== senderId)
+
+  for (const recipientId of recipientIds) {
+    const hasUnreadNotification = await Notification.exists({
+      recipient_id: toObjectId(recipientId, 'recipientId'),
+      related_type: 'conversation',
+      related_id: conversation._id,
+      notification_type: 'message_received',
+      is_read: false,
+    })
+
+    if (hasUnreadNotification) {
+      continue
+    }
+
+    await createNotificationSafely({
+      recipientId,
+      senderId,
+      relatedId: conversation._id.toString(),
+      relatedType: 'conversation',
+      notificationType: 'message_received',
+      message: 'You have a new message.',
+    })
+  }
 
   return message.populate('sender_id', 'name role')
 }

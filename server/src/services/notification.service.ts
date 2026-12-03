@@ -25,6 +25,26 @@ export const createNotification = async (params: {
   })
 }
 
+/**
+ * Creates a notification without letting a notification failure break the
+ * primary action (for example, accepting a skill request).
+ */
+export const createNotificationSafely = async (params: {
+  recipientId: string
+  senderId?: string
+  relatedId?: string
+  relatedType?: NotificationRelatedType
+  notificationType: string
+  message: string
+}) => {
+  try {
+    return await createNotification(params)
+  } catch (err) {
+    console.error('❌ Failed to create notification:', err)
+    return null
+  }
+}
+
 export const listMyNotifications = async (
   userId: string,
   unreadOnly = false,

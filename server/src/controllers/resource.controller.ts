@@ -1,4 +1,5 @@
 import { Request, Response } from 'express'
+import { pipeline } from 'stream/promises'
 import * as resourceService from '../services/resource.service'
 import {
   CreateResourceInput,
@@ -72,6 +73,55 @@ export const getResourceById = asyncHandler(
       req.user.role,
     )
     res.status(200).json({ success: true, data: { resource } })
+  },
+)
+
+export const downloadResource = asyncHandler(
+  async (req: Request, res: Response) => {
+    if (!req.user) throw new AppError('Authentication required', 401)
+
+    const download = await resourceService.getResourceDownload(
+      req.params.resourceId,
+      req.user.userId,
+      req.user.role,
+    )
+
+    // Only approved resources count as a download interaction.
+    if (download.isApproved) {
+      await resourceService.recordInteraction(
+        req.params.resourceId,
+        req.user.userId,
+        { interaction_type: 'download' },
+      )
+    }
+
+    if (download.kind === 'redirect') {
+      if (!download.url) {
+        throw new AppError('Resource file is not available for download', 404)
+      }
+      res.redirect(download.url)
+      return
+    }
+
+    if (!download.stream) {
+      throw new AppError('Resource file is not available for download', 404)
+    }
+
+    res.attachment(download.fileName)
+    if (download.contentType) {
+      res.setHeader('Content-Type', download.contentType)
+    }
+    if (download.contentLength) {
+      res.setHeader('Content-Length', download.contentLength)
+    }
+
+    try {
+      await pipeline(download.stream, res)
+    } catch (err) {
+      // Headers may already be sent; destroy the response instead of letting
+      // the global error handler try to write JSON into the file stream.
+      res.destroy(err as Error)
+    }
   },
 )
 

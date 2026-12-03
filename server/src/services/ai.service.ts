@@ -23,7 +23,8 @@ import {
 import { AppError } from '../utils/AppError'
 import { toObjectId } from '../utils/objectId'
 import { extractTextFromBuffer } from '../utils/textChunker'
-import { generateAiText } from './llm.service'
+import { createEmbedding, generateAiText } from './llm.service'
+import { readStoredFile } from './storage.service'
 import {
   indexApprovedResourceText,
   indexPrivateNoteText,
@@ -102,26 +103,62 @@ export const indexApprovedResourceForRag = async (
     throw new AppError('Approved resource not found', 404)
   }
 
-  let textToIndex = noteText?.trim() ?? ''
-  if (!textToIndex && resource.file_url.startsWith('/uploads/resources/')) {
-    const filePath = path.resolve(
-      process.cwd(),
-      resource.file_url.replace(/^\//, ''),
-    )
-    const buffer = await fs.readFile(filePath).catch(() => null)
-    if (buffer && resource.mime_type) {
+  await Resource.findByIdAndUpdate(rid, {
+    $set: { index_status: 'pending', index_error: undefined },
+  })
+
+  try {
+    let textToIndex = noteText?.trim() ?? ''
+
+    if (!textToIndex && resource.storage_key) {
+      const buffer = await readStoredFile(
+        resource.storage_key,
+        resource.storage_provider,
+      )
+      if (!resource.mime_type) {
+        throw new AppError(
+          'Resource MIME type is missing; cannot extract text',
+          400,
+        )
+      }
       textToIndex = await extractTextFromBuffer(buffer, resource.mime_type)
     }
-  }
 
-  if (!textToIndex) {
-    throw new AppError(
-      'Provide note_text or upload a readable PDF resource to index for RAG',
-      400,
-    )
-  }
+    // Legacy local-disk uploads from before the storage adapter existed.
+    if (!textToIndex && resource.file_url.startsWith('/uploads/')) {
+      const filePath = path.resolve(
+        process.cwd(),
+        resource.file_url.replace(/^\//, ''),
+      )
+      const buffer = await fs.readFile(filePath).catch(() => null)
+      if (buffer && resource.mime_type) {
+        textToIndex = await extractTextFromBuffer(buffer, resource.mime_type)
+      }
+    }
 
-  return indexApprovedResourceText(resourceId, textToIndex)
+    if (!textToIndex) {
+      throw new AppError(
+        'Provide note_text or upload a readable PDF resource to index for RAG',
+        400,
+      )
+    }
+
+    const result = await indexApprovedResourceText(resourceId, textToIndex)
+    await Resource.findByIdAndUpdate(rid, {
+      $set: { index_status: 'indexed', index_error: undefined },
+    })
+    return result
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Unknown indexing error'
+    await Resource.findByIdAndUpdate(rid, {
+      $set: {
+        index_status: 'failed',
+        index_error: message.slice(0, 500),
+      },
+    })
+    throw err
+  }
 }
 
 export const executeAiTask = async (params: {

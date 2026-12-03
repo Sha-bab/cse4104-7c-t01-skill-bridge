@@ -1,5 +1,7 @@
+import { Types } from 'mongoose'
 import {
   Course,
+  NoteChunk,
   Resource,
   ResourceInteraction,
   ResourceReview,
@@ -11,9 +13,18 @@ import {
   ResourceInteractionInput,
   ReviewResourceApprovalInput,
 } from '../types/phase3.schema'
+import type { StorageProvider } from '../types/storage'
 import { AppError } from '../utils/AppError'
 import { toObjectId } from '../utils/objectId'
-import { createNotification } from './notification.service'
+import { indexApprovedResourceForRag } from './ai.service'
+import { createNotificationSafely } from './notification.service'
+import {
+  deleteStoredFile,
+  legacyLocalKey,
+  openStoredFile,
+  storeBuffer,
+  type StoredFileStream,
+} from './storage.service'
 
 export const createResource = async (
   uploaderId: string,
@@ -36,9 +47,29 @@ export const createResource = async (
     }
   }
 
-  const fileUrl = uploadedFile
-    ? `/uploads/resources/${uploadedFile.filename}`
-    : input.file_url
+  const resourceId = new Types.ObjectId()
+  let storageKey: string | undefined
+  let storageProvider: StorageProvider | undefined
+  let fileUrl = input.file_url
+  let mimeType: string | undefined
+  let fileSize: number | undefined
+  let originalName: string | undefined
+
+  if (uploadedFile) {
+    const stored = await storeBuffer(
+      uploadedFile.buffer,
+      uploadedFile.originalname,
+      uploadedFile.mimetype,
+      'resources',
+    )
+    storageKey = stored.key
+    storageProvider = stored.provider
+    // Stable download endpoint that works for both local and GridFS storage.
+    fileUrl = `/api/resources/${resourceId.toString()}/download`
+    mimeType = uploadedFile.mimetype
+    fileSize = uploadedFile.size
+    originalName = uploadedFile.originalname
+  }
 
   if (!fileUrl) {
     throw new AppError(
@@ -47,22 +78,35 @@ export const createResource = async (
     )
   }
 
-  return Resource.create({
-    uploader_id: toObjectId(uploaderId, 'uploader_id'),
-    course_id: courseId,
-    faculty_id: input.faculty_id
-      ? toObjectId(input.faculty_id, 'faculty_id')
-      : undefined,
-    title: input.title,
-    description: input.description,
-    file_url: fileUrl,
-    resource_type: input.resource_type,
-    mime_type: uploadedFile?.mimetype,
-    file_size: uploadedFile?.size,
-    semester: input.semester,
-    section: input.section,
-    approval_status: 'pending',
-  })
+  try {
+    return await Resource.create({
+      _id: resourceId,
+      uploader_id: toObjectId(uploaderId, 'uploader_id'),
+      course_id: courseId,
+      faculty_id: input.faculty_id
+        ? toObjectId(input.faculty_id, 'faculty_id')
+        : undefined,
+      title: input.title,
+      description: input.description,
+      file_url: fileUrl,
+      storage_key: storageKey,
+      storage_provider: storageProvider,
+      original_name: originalName,
+      resource_type: input.resource_type,
+      mime_type: mimeType,
+      file_size: fileSize,
+      semester: input.semester,
+      section: input.section,
+      approval_status: 'pending',
+      index_status: 'not_indexed',
+    })
+  } catch (err) {
+    // Avoid leaving an orphaned file if the database insert fails.
+    if (storageKey && storageProvider) {
+      await deleteStoredFile(storageKey, storageProvider).catch(() => undefined)
+    }
+    throw err
+  }
 }
 
 export const listApprovedResources = async (filters: {
@@ -135,6 +179,54 @@ export const getResourceById = async (
   return resource
 }
 
+export interface ResourceDownload {
+  kind: 'stream' | 'redirect'
+  stream?: StoredFileStream['stream']
+  contentType?: string
+  contentLength?: number
+  url?: string
+  fileName: string
+  isApproved: boolean
+}
+
+export const getResourceDownload = async (
+  resourceId: string,
+  viewerId: string,
+  viewerRole: string,
+): Promise<ResourceDownload> => {
+  const resource = await getResourceById(resourceId, viewerId, viewerRole)
+  const fileName = resource.original_name ?? resource.title
+  const isApproved = resource.approval_status === 'approved'
+
+  if (resource.storage_key) {
+    const stored = await openStoredFile(
+      resource.storage_key,
+      resource.storage_provider,
+    )
+    return { kind: 'stream', ...stored, fileName, isApproved }
+  }
+
+  const legacyKey = legacyLocalKey(resource.file_url)
+  if (legacyKey) {
+    const stored = await openStoredFile(legacyKey, 'local')
+    return { kind: 'stream', ...stored, fileName, isApproved }
+  }
+
+  if (/^https?:\/\//i.test(resource.file_url)) {
+    return { kind: 'redirect', url: resource.file_url, fileName, isApproved }
+  }
+
+  throw new AppError('Resource file is not available for download', 404)
+}
+
+const runResourceIndexing = async (resourceId: string): Promise<void> => {
+  try {
+    await indexApprovedResourceForRag(resourceId)
+  } catch (err) {
+    console.error(`❌ RAG indexing failed for resource ${resourceId}:`, err)
+  }
+}
+
 export const reviewResourceApproval = async (
   resourceId: string,
   reviewerId: string,
@@ -158,7 +250,7 @@ export const reviewResourceApproval = async (
       ? `Your resource "${resource.title}" was approved and published.`
       : `Your resource "${resource.title}" was rejected. Reason: ${input.rejection_reason ?? 'Not specified'}`
 
-  await createNotification({
+  await createNotificationSafely({
     recipientId: resource.uploader_id.toString(),
     senderId: reviewerId,
     relatedId: resource._id.toString(),
@@ -166,6 +258,38 @@ export const reviewResourceApproval = async (
     notificationType: `resource_${input.approval_status}`,
     message: statusMessage,
   })
+
+  if (input.approval_status === 'approved') {
+    const canIndex =
+      Boolean(resource.storage_key) || resource.file_url.startsWith('/uploads/')
+
+    if (canIndex) {
+      await Resource.findByIdAndUpdate(resource._id, {
+        $set: { index_status: 'pending', index_error: undefined },
+      })
+      // Indexing can be slow (PDF extraction + embeddings), so do not block
+      // the admin's approval response.
+      setImmediate(() => {
+        void runResourceIndexing(resource._id.toString())
+      })
+    } else {
+      await Resource.findByIdAndUpdate(resource._id, {
+        $set: {
+          index_status: 'not_indexed',
+          index_error: 'Upload a file to enable automatic AI indexing',
+        },
+      })
+    }
+  } else {
+    // A rejected resource must never remain in the public AI index.
+    await NoteChunk.deleteMany({
+      resource_id: resource._id,
+      visibility: 'public_approved',
+    })
+    await Resource.findByIdAndUpdate(resource._id, {
+      $set: { index_status: 'not_indexed', index_error: undefined },
+    })
+  }
 
   return resource
 }

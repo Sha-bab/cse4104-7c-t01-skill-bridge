@@ -32,6 +32,12 @@ router.post(
 )
 
 router.get(
+  '/:resourceId/download',
+  validateRequest({ params: z.object({ resourceId: objectIdSchema }) }),
+  resourceController.downloadResource,
+)
+
+router.get(
   '/:resourceId',
   validateRequest({ params: z.object({ resourceId: objectIdSchema }) }),
   resourceController.getResourceById,

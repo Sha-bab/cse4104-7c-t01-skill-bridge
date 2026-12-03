@@ -16,14 +16,15 @@ import {
 } from '../types/phase4.schema'
 import { AppError } from '../utils/AppError'
 import { toObjectId } from '../utils/objectId'
+import { createNotificationSafely } from './notification.service'
 
 export const createSkillRequest = async (
   learnerId: string,
   input: CreateSkillRequestInput,
 ) => {
   const skillId = toObjectId(input.skill_id, 'skill_id')
-  const skillExists = await Skill.exists({ _id: skillId })
-  if (!skillExists) {
+  const skill = await Skill.findById(skillId)
+  if (!skill) {
     throw new AppError('Skill not found', 404)
   }
 
@@ -45,7 +46,7 @@ export const createSkillRequest = async (
     }
   }
 
-  return SkillRequest.create({
+  const request = await SkillRequest.create({
     learner_id: toObjectId(learnerId, 'learner_id'),
     skill_id: skillId,
     recipient_id: recipientOid,
@@ -53,6 +54,20 @@ export const createSkillRequest = async (
     topic_description: input.topic_description,
     status: 'open',
   })
+
+  if (input.request_type === 'direct' && input.recipient_id) {
+    const learner = await User.findById(learnerId).select('name')
+    await createNotificationSafely({
+      recipientId: input.recipient_id,
+      senderId: learnerId,
+      relatedId: request._id.toString(),
+      relatedType: 'skill_request',
+      notificationType: 'skill_request_received',
+      message: `${learner?.name ?? 'A student'} sent you a skill request for ${skill.skill_name}.`,
+    })
+  }
+
+  return request
 }
 
 export const listPublicOpenRequests = async (skillId?: string) => {
@@ -114,6 +129,19 @@ export const respondToDirectRequest = async (
   }
 
   await reqDoc.save()
+
+  const recipient = await User.findById(recipientId).select('name')
+  await createNotificationSafely({
+    recipientId: reqDoc.learner_id.toString(),
+    senderId: recipientId,
+    relatedId: reqDoc._id.toString(),
+    relatedType: 'skill_request',
+    notificationType: `skill_request_${input.action === 'accept' ? 'accepted' : 'declined'}`,
+    message: `${recipient?.name ?? 'The recipient'} ${
+      input.action === 'accept' ? 'accepted' : 'declined'
+    } your skill request.`,
+  })
+
   return reqDoc
 }
 
@@ -135,11 +163,31 @@ export const volunteerForPublicRequest = async (
     throw new AppError('You cannot volunteer for your own request', 400)
   }
 
-  return Volunteer.findOneAndUpdate(
-    { request_id: reqId, volunteer_id: volId },
-    { $setOnInsert: { request_id: reqId, volunteer_id: volId, status: 'pending' } },
-    { new: true, upsert: true },
-  )
+  const existingVolunteer = await Volunteer.findOne({
+    request_id: reqId,
+    volunteer_id: volId,
+  })
+  if (existingVolunteer) {
+    return existingVolunteer
+  }
+
+  const volunteer = await Volunteer.create({
+    request_id: reqId,
+    volunteer_id: volId,
+    status: 'pending',
+  })
+
+  const volunteerUser = await User.findById(volId).select('name')
+  await createNotificationSafely({
+    recipientId: reqDoc.learner_id.toString(),
+    senderId: volunteerId,
+    relatedId: reqId.toString(),
+    relatedType: 'skill_request',
+    notificationType: 'skill_request_volunteer',
+    message: `${volunteerUser?.name ?? 'Someone'} volunteered to mentor your skill request.`,
+  })
+
+  return volunteer
 }
 
 export const listVolunteersForRequest = async (
@@ -199,6 +247,15 @@ export const selectMentorForRequest = async (
   reqDoc.status = 'mentor_selected'
   await reqDoc.save()
 
+  await createNotificationSafely({
+    recipientId: mentorOid.toString(),
+    senderId: learnerId,
+    relatedId: reqId.toString(),
+    relatedType: 'skill_request',
+    notificationType: 'skill_request_mentor_selected',
+    message: 'You were selected as a mentor for a skill request.',
+  })
+
   return reqDoc
 }
 
@@ -212,8 +269,9 @@ export const createSession = async (
     throw new AppError('Skill request not found', 404)
   }
 
+  const selectedMentorId = reqDoc.selected_mentor_id
   if (
-    !reqDoc.selected_mentor_id ||
+    !selectedMentorId ||
     !['accepted', 'mentor_selected'].includes(reqDoc.status)
   ) {
     throw new AppError(
@@ -224,21 +282,37 @@ export const createSession = async (
 
   const isParticipant =
     reqDoc.learner_id.toString() === userId ||
-    reqDoc.selected_mentor_id.toString() === userId
+    selectedMentorId.toString() === userId
 
   if (!isParticipant) {
     throw new AppError('Only the learner or mentor can schedule a session', 403)
   }
 
-  return Session.create({
+  const session = await Session.create({
     request_id: reqId,
     learner_id: reqDoc.learner_id,
-    mentor_id: reqDoc.selected_mentor_id,
+    mentor_id: selectedMentorId,
     session_mode: input.session_mode,
     scheduled_at: input.scheduled_at,
     meeting_link: input.meeting_link,
     status: 'scheduled',
   })
+
+  const otherParticipantId =
+    reqDoc.learner_id.toString() === userId
+      ? selectedMentorId.toString()
+      : reqDoc.learner_id.toString()
+
+  await createNotificationSafely({
+    recipientId: otherParticipantId,
+    senderId: userId,
+    relatedId: session._id.toString(),
+    relatedType: 'session',
+    notificationType: 'session_scheduled',
+    message: `A learning session was scheduled for ${session.scheduled_at.toISOString()}.`,
+  })
+
+  return session
 }
 
 export const listMySessions = async (userId: string) => {
@@ -282,6 +356,20 @@ export const updateSessionStatus = async (
     })
   }
 
+  const otherParticipantId =
+    session.learner_id.toString() === userId
+      ? session.mentor_id.toString()
+      : session.learner_id.toString()
+
+  await createNotificationSafely({
+    recipientId: otherParticipantId,
+    senderId: userId,
+    relatedId: session._id.toString(),
+    relatedType: 'session',
+    notificationType: `session_${input.status}`,
+    message: `The learning session was marked as ${input.status}.`,
+  })
+
   return session
 }
 
@@ -305,7 +393,7 @@ export const reviewCompletedSession = async (
     throw new AppError('You can only review a completed session', 400)
   }
 
-  return SessionReview.findOneAndUpdate(
+  const review = await SessionReview.findOneAndUpdate(
     { session_id: sid, reviewer_id: toObjectId(reviewerId, 'reviewerId') },
     {
       $set: {
@@ -316,6 +404,17 @@ export const reviewCompletedSession = async (
     },
     { new: true, upsert: true, runValidators: true },
   )
+
+  await createNotificationSafely({
+    recipientId: session.mentor_id.toString(),
+    senderId: reviewerId,
+    relatedId: session._id.toString(),
+    relatedType: 'session',
+    notificationType: 'session_review_received',
+    message: `You received a ${input.rating}-star review for a completed session.`,
+  })
+
+  return review
 }
 
 export const getMentorReviews = async (mentorId: string) => {
