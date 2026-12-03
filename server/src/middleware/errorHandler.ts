@@ -1,87 +1,53 @@
-import { ErrorRequestHandler, NextFunction, Request, Response } from 'express'
-import mongoose from 'mongoose'
-import { ZodError } from 'zod'
-import { env } from '../config/env'
-import { AppError } from '../utils/AppError'
+import { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
+import { AppError } from "../utils/errors";
+import { AppError as LegacyAppError } from "../utils/AppError";
+import { env } from "../config/env";
 
-interface MongoDuplicateKeyError extends Error {
-  code?: number
-  keyValue?: Record<string, unknown>
+export function notFoundHandler(_req: Request, res: Response) {
+  res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Route not found." } });
 }
 
-/**
- * Catches requests to undefined routes and forwards a 404 AppError.
- */
-export const notFoundHandler = (
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-): void => {
-  next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404))
-}
-
-/**
- * Global Express error-handling middleware.
- * Normalizes operational, validation, and Mongoose errors into JSON responses.
- */
-export const errorHandler: ErrorRequestHandler = (
-  err,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-): void => {
-  let statusCode = 500
-  let message = 'Internal server error'
-  let details: unknown
-
+export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
-    statusCode = err.statusCode
-    message = err.message
-    details = err.details
-  } else if (err instanceof ZodError) {
-    statusCode = 400
-    message = 'Validation failed'
-    details = err.issues.map((issue) => ({
-      field: issue.path.join('.'),
-      message: issue.message,
-    }))
-  } else if (err instanceof mongoose.Error.ValidationError) {
-    statusCode = 400
-    message = 'Database validation failed'
-    details = Object.values(err.errors).map((e) => ({
-      field: e.path,
-      message: e.message,
-    }))
-  } else if (err instanceof mongoose.Error.CastError) {
-    statusCode = 400
-    message = `Invalid value for ${err.path}`
-  } else if (
-    typeof err === 'object' &&
-    err !== null &&
-    (err as MongoDuplicateKeyError).code === 11000
-  ) {
-    statusCode = 409
-    const duplicateFields = Object.keys(
-      (err as MongoDuplicateKeyError).keyValue ?? {},
-    )
-    message =
-      duplicateFields.length > 0
-        ? `Duplicate value for: ${duplicateFields.join(', ')}`
-        : 'Duplicate resource conflict'
-  } else if (err instanceof Error && env.NODE_ENV !== 'production') {
-    message = err.message
+    return res.status(err.status).json({
+      success: false,
+      error: { code: err.code, message: err.message, details: err.details },
+    });
   }
-
-  if (statusCode >= 500) {
-    console.error('❌ Unhandled server error:', err)
+  if (err instanceof LegacyAppError) {
+    return res.status(err.statusCode).json({
+      success: false,
+      message: err.message,
+      error: { code: "APP_ERROR", message: err.message, details: err.details },
+      ...(err.details !== undefined ? { details: err.details } : {}),
+    });
   }
-
-  res.status(statusCode).json({
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      success: false,
+      error: { code: "VALIDATION_ERROR", message: "Invalid input.", details: err.flatten().fieldErrors },
+    });
+  }
+  if (err?.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      error: { code: "DUPLICATE", message: "Already exists.", details: err.keyValue },
+    });
+  }
+  if (err?.name === "MulterError") {
+    const tooLarge = err.code === "LIMIT_FILE_SIZE";
+    return res.status(tooLarge ? 413 : 400).json({
+      success: false,
+      error: { code: tooLarge ? "FILE_TOO_LARGE" : "VALIDATION_ERROR", message: err.message },
+    });
+  }
+  console.error(err);
+  res.status(500).json({
     success: false,
-    message,
-    ...(details !== undefined ? { details } : {}),
-    ...(env.NODE_ENV === 'development' && err instanceof Error
-      ? { stack: err.stack }
-      : {}),
-  })
+    error: {
+      code: "INTERNAL_ERROR",
+      message: env.NODE_ENV === "production" ? "Something went wrong." : String(err?.message ?? err),
+    },
+  });
 }
