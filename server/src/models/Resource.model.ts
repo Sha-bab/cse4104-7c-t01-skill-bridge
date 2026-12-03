@@ -1,10 +1,19 @@
 import mongoose, { Document, Model, Schema, Types } from 'mongoose'
+import { STORAGE_PROVIDERS, type StorageProvider } from '../types/storage'
 
 export const RESOURCE_TYPES = ['pdf', 'docx', 'slides', 'video', 'note'] as const
 export type ResourceType = (typeof RESOURCE_TYPES)[number]
 
 export const APPROVAL_STATUSES = ['pending', 'approved', 'rejected'] as const
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number]
+
+export const RESOURCE_INDEX_STATUSES = [
+  'not_indexed',
+  'pending',
+  'indexed',
+  'failed',
+] as const
+export type ResourceIndexStatus = (typeof RESOURCE_INDEX_STATUSES)[number]
 
 export interface IResource {
   uploader_id: Types.ObjectId
@@ -14,6 +23,9 @@ export interface IResource {
   title: string
   description?: string
   file_url: string
+  storage_key?: string
+  storage_provider?: StorageProvider
+  original_name?: string
   resource_type: ResourceType
   mime_type?: string
   file_size?: number
@@ -22,6 +34,8 @@ export interface IResource {
   approval_status: ApprovalStatus
   rejection_reason?: string
   reviewed_at?: Date
+  index_status: ResourceIndexStatus
+  index_error?: string
   view_count: number
   download_count: number
   star_count: number
@@ -72,6 +86,20 @@ const resourceSchema = new Schema<IResourceDocument>(
       trim: true,
       maxlength: [1000, 'File URL cannot exceed 1000 characters'],
     },
+    storage_key: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Storage key cannot exceed 500 characters'],
+    },
+    storage_provider: {
+      type: String,
+      enum: STORAGE_PROVIDERS,
+    },
+    original_name: {
+      type: String,
+      trim: true,
+      maxlength: [255, 'Original file name cannot exceed 255 characters'],
+    },
     resource_type: {
       type: String,
       enum: RESOURCE_TYPES,
@@ -109,6 +137,17 @@ const resourceSchema = new Schema<IResourceDocument>(
     reviewed_at: {
       type: Date,
     },
+    index_status: {
+      type: String,
+      enum: RESOURCE_INDEX_STATUSES,
+      default: 'not_indexed',
+      required: true,
+    },
+    index_error: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Index error cannot exceed 500 characters'],
+    },
     view_count: {
       type: Number,
       default: 0,
@@ -138,11 +177,20 @@ const resourceSchema = new Schema<IResourceDocument>(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.storage_key
+        delete ret.storage_provider
+        delete ret.__v
+        return ret
+      },
+    },
   },
 )
 
 resourceSchema.index({ approval_status: 1, course_id: 1, created_at: -1 })
 resourceSchema.index({ uploader_id: 1, created_at: -1 })
+resourceSchema.index({ index_status: 1 })
 resourceSchema.index({ title: 'text', description: 'text' })
 
 export const Resource: Model<IResourceDocument> =

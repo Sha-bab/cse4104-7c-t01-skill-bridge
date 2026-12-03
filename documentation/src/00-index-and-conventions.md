@@ -1,10 +1,12 @@
 # 00 — Index and Conventions
 
-> **Project:** Skill Bridge — An AI-Powered Academic Collaboration and Skill-Sharing Platform
-> **Course/Team code:** CSE4104-7C-T01 · **Stack:** MERN (MongoDB, Express, React, Node.js)
-> **Doc set version:** 0.1 · **Last updated:** 2026-11-29
+> **Project:** Skill Bridge — AI-Powered Academic Collaboration and Skill-Sharing Platform
+> **Team:** CSE4104-7C-T01 · **Stack:** MERN + TypeScript
+> **Doc set version:** 0.2 (**MVP-only scope cut**) · **Last updated:** 2026-12-02
 
 This is the **entry point**. Every AI agent session (and every human) reads this file first.
+
+**Scope rule:** these docs describe only the **minimum semester deliverable**. Anything in the SRS/Proposal that is not listed here is intentionally **CUT** (see `01-prd.md` §5). Do not build CUT items unless the team revives them.
 
 ---
 
@@ -12,137 +14,119 @@ This is the **entry point**. Every AI agent session (and every human) reads this
 
 | File | Purpose | Read when |
 |---|---|---|
-| `00-index-and-conventions.md` | Index, agent rules, conventions, **open decisions register** | Always, first |
-| `01-prd.md` | Product vision, problem, goals, scope, priorities | Starting any feature; scoping |
-| `02-plan.md` | Phases, tasks per phase, definition of done, risks | Planning / picking next task |
-| `03-architecture-and-project-structure.md` | Stack, layers, folders, env, deployment (replaces separate `trd.md`) | Setup, structure, infra |
-| `04-roles-and-permissions.md` | Roles + permission matrix | Auth, RBAC, route guards |
-| `05-data-model.md` | Collections, fields, enums, indexes (replaces separate `schema.md`) | Any DB/model work |
-| `06-business-rules.md` | Rules, constraints, state machines (`BR-*`) | Writing any service logic |
-| `07-api-specification.md` | REST + WebSocket contract | Any backend route or frontend API call |
-| `08-functional-requirements.md` | All `FR-*` with priority + derived gaps (`FR-G*`) | Implementing a feature |
-| `09-use-cases.md` | `UC-*` flows, pre/post conditions | Writing flows and tests |
-| `10-ai-integration-spec.md` | RAG pipeline, AI features, prompts, output schemas | Any AI work |
-| `11-appflow.md` | User flows, navigation, state diagrams | Frontend flows, QA |
-| `12-design.md` | UI structure, screens, components, responsive/UX rules | Frontend UI work |
-| `13-non-functional-requirements.md` | All `NFR-*` with how to meet/verify each | Security, perf, infra work |
+| `00-index-and-conventions.md` | Index, agent rules, conventions, decisions | Always, first |
+| `01-prd.md` | Vision, MVP scope, **cut list**, demo script | Scoping |
+| `02-plan.md` | 12-week plan, DoD, risks, fallback order | Picking next task |
+| `03-architecture-and-project-structure.md` | Stack, modules, adapters, env, deploy | Setup, structure |
+| `04-roles-and-permissions.md` | 3 roles + permission matrix | Auth, RBAC |
+| `05-data-model.md` | 22 collections, fields, indexes | Any DB work |
+| `06-business-rules.md` | `BR-*` rules + state machines | Any service logic |
+| `07-api-specification.md` | REST + WebSocket contract | Any route / API call |
+| `08-functional-requirements.md` | MVP `FR-*` list + cut FRs | Implementing a feature |
+| `09-use-cases.md` | MVP `UC-*` flows | Flows and tests |
+| `10-ai-integration-spec.md` | RAG pipeline, Q&A / summary / quiz | Any AI work |
+| `11-appflow.md` | User flows, state diagrams | Frontend flows, QA |
+| `12-design.md` | MVP screens, components, UX rules | Frontend UI |
+| `13-non-functional-requirements.md` | `NFR-*` with MVP verification level | Security, perf, infra |
 
 ---
 
 ## 2. Source-of-truth precedence
 
-When documents disagree, resolve in this order:
+1. **This doc set's scope cut** (what is MVP vs CUT) — overrides all below on *scope only*
+2. **SRS** — requirements wording, use cases, constraints
+3. **ER Diagram** — entity and field names
+4. **Proposal** — stack, timeline
+5. **Use Case Diagram / Architecture Diagram**
 
-1. **SRS** (`CSE4104-7C-T01_SRS.pdf`) — requirements, use cases, constraints
-2. **ER Diagram** — entity and field names (data model)
-3. **Proposal** — tech stack, timeline, minimum deliverable, features not in SRS
-4. **Use Case Diagram** — actors and extra use cases not in SRS
-5. **System Architecture Diagram** — layer layout
-
-Anything not resolvable by precedence is listed in the **Open Decisions Register** (§6). **Do not silently resolve a DEC item.**
+> Note for the project report: cut items are still in the SRS. State in the report that they are deferred, not dropped from the vision.
 
 ---
 
 ## 3. Rules for the AI coding agent
 
-1. **Read order:** this file → the file(s) relevant to the task (see §1) → the specific `FR/BR/UC/NFR` IDs involved.
-2. **Never invent** requirements, fields, endpoints, roles, or enum values that are not in these docs. If something is missing, write a *Proposed change* (what, why, which file) and ask before building.
-3. **Respect priority tags** (§5). Build `MVP` first. Do not build `STRETCH` or `LATER` unless explicitly asked.
-4. **Blocked by a DEC?** If a task depends on an unresolved `DEC-*` item, stop and ask; do not pick a default.
-5. **Keep docs and code in sync.** In the same change: schema change → update `06`; endpoint change → update `07`; rule change → update `01`. Add a line to the change log (§7).
-6. **Reference IDs** in code comments, test names and commit messages (e.g. `feat(resources): pending status on upload [FR-13, BR-R02]`).
-7. **ER field names are fixed.** Use them exactly (snake_case). Additions are listed in `06` marked `[ADD]` and must be approved before use.
-8. **Security non-negotiables:** hash passwords with bcrypt (NFR-05); HTTPS only (NFR-06); enforce RBAC server-side on every route (NFR-07); never expose another user's email/ID/private chat/private AI notes (NFR-10, 18, 20); validate every upload (NFR-09).
-9. **Modularity (NFR-17):** one folder per domain module; no cross-module imports of internals — go through the module's service.
-10. **Every endpoint** gets: input validation, role guard, error handling, and at least one test.
-11. **Ask one clear question** when blocked rather than guessing.
+1. **Read order:** this file → files relevant to the task → the specific `FR/BR/UC/NFR` IDs.
+2. **Never invent** requirements, fields, endpoints, roles or enum values not in these docs. If something is missing, write a *Proposed change* and ask.
+3. **Build MVP only.** Never build anything tagged `CUT`.
+4. **Keep docs and code in sync.** Schema change → `05`; endpoint change → `07`; rule change → `06`. Add a line to the change log (§7).
+5. **Reference IDs** in code comments, tests and commits (e.g. `feat(resources): pending on upload [FR-13, BR-R01]`).
+6. **ER field names are fixed** (snake_case). Additions are marked `[ADD]` in `05` and need approval first.
+7. **Security non-negotiables:** bcrypt passwords; HTTPS; server-side RBAC on every route; never expose another user's email / institutional ID / private chat / private AI notes; validate every upload.
+8. **Modularity:** one folder per domain module; cross-module calls go through the other module's **service**, never its model.
+9. **Every endpoint** gets validation, a role guard, error handling and at least one test.
+10. **Ask one clear question** when blocked rather than guessing.
 
 ---
 
 ## 4. Conventions
 
 ### 4.1 IDs
-| Prefix | Meaning | Defined in |
+| Prefix | Meaning | File |
 |---|---|---|
-| `FR-xx` | Functional requirement (from SRS) | 02 |
-| `FR-Gxx` | Derived/gap requirement (from Proposal / UC diagram / ER; **needs confirmation**) | 02 |
-| `NFR-xx` | Non-functional requirement | 03 |
-| `UC-xx` | Use case (UC-01–16 from SRS; UC-17+ derived from diagram) | 05 |
-| `BR-xxx` | Business rule | 01 |
-| `DEC-xx` | Open decision | this file §6 |
+| `FR-xx` / `FR-Gxx` | Functional requirement (SRS / derived) | 08 |
+| `NFR-xx` | Non-functional requirement | 13 |
+| `UC-xx` | Use case | 09 |
+| `BR-xxx` | Business rule (IDs stable; gaps = cut rules) | 06 |
+| `DEC-xx` | Decision | this file §6 |
 
-### 4.2 Terminology (canonical)
-| Term | Meaning | Note |
-|---|---|---|
-| **Student / User** | Primary learner and contributor | role value `student` |
-| **Faculty** | Teacher/academic mentor | role value `faculty`. "Teacher" in the Proposal = Faculty. Use **faculty** in code and DB. |
-| **Admin** | Platform manager | role value `admin` |
-| **Moderator** | Reviews notes and reports (diagram only; see DEC-04) | role value `moderator` (pending DEC-04) |
-| **Resource / Note** | An uploaded study item (note, video, etc.). DB collection: `resource` | "Note" in UI, `resource` in code |
-| **Learner / Mentor / Volunteer** | Roles within a skill request | not account roles |
-| **Skill request** | A request to learn a skill; `direct` (to a user) or `public` (global feed) | |
-| **Session** | A scheduled learning meeting (online or in-person) between learner and mentor | distinct from academic "session" (batch year) |
-| **RAG** | Retrieval-Augmented Generation | see 09 |
-| **Global feed** | Shared post stream | |
+### 4.2 Terminology
+| Term | Meaning |
+|---|---|
+| Student / Faculty / Admin | The only 3 account roles (`student`, `faculty`, `admin`). "Teacher" = Faculty. |
+| Resource / Note | An uploaded PDF. DB collection `resource`; "Note" in the UI. |
+| Learner / Mentor / Volunteer | Roles *within* a skill request, not account roles. |
+| Skill request | A **public** request to learn a skill. |
+| Session | A scheduled learner–mentor meeting (online link or in person). |
+| RAG | Retrieval-Augmented Generation. |
 
-### 4.3 Naming (decided here; change this file first if you disagree)
-- **Data fields (DB and API JSON): `snake_case`**, exactly as in the ER diagram. Avoids a mapping layer.
-- Variables/functions: `camelCase`. Types/classes/models/React components: `PascalCase`. Files: `kebab-case` (components: `PascalCase.tsx`).
-- Collection names: singular, snake_case as in ER (`skill_request`, `resource_review`). Mongoose model names: PascalCase of the same (`SkillRequest`).
-- Enum values: lowercase `snake_case` strings.
-- Dates: ISO-8601 UTC strings in API; stored as `Date`.
-- Language: **TypeScript** for backend (Proposal). Frontend language: see DEC-13.
-
-### 4.4 Quality baseline
-- Lint + format (ESLint, Prettier) — recommended, not in sources.
-- Tests: unit for services, integration for routes (see `plan.md` §4).
-- CI: GitHub Actions (Proposal §5) runs lint, type-check, tests, build.
+### 4.3 Naming
+- DB and API JSON fields: `snake_case`, exactly as in the ER.
+- Variables/functions `camelCase`; types/models/components `PascalCase`; files `kebab-case` (components `PascalCase.tsx`).
+- Collections: singular snake_case. Enum values: lowercase snake_case. Dates: ISO-8601 UTC.
+- TypeScript on both client and server.
 
 ---
 
 ## 5. Priority tags
 
-Derived from the SRS "Delivery Scope and Priorities" and Proposal "Minimum Deliverable". Editable — change here and in `02`.
-
 | Tag | Meaning |
 |---|---|
-| `MVP` | In the **minimum semester deliverable**: registration + verification; notes/video upload with admin approval; search + rating; RAG assistant with Q&A, summaries, quizzes; skill requests + sessions with Google Meet scheduling |
-| `PLANNED` | In SRS scope but not in the minimum deliverable list; build after MVP, subject to prioritisation |
-| `STRETCH` | Named stretch in Proposal/SRS: personalised feed ranking, flashcards, viva generation, teacher analytics |
-| `LATER` | Later-phase teacher tools (Proposal §4G; extra use cases in the UC diagram) |
+| `MVP` | Must be built and demoed this semester. |
+| `CUT` | Not built this semester. Documented in `01-prd.md` §5 with a revival path. |
 
 ---
 
-## 6. Open Decisions Register
+## 6. Decisions
 
-Status: `OPEN` until you fill **Decision**. Agents must treat `OPEN` as blocking where noted.
+All decisions below are **proposed defaults for the lean MVP**. Edit the Decision column if the team disagrees, then update the affected files.
 
-| ID | Question | Why it is open (source conflict / gap) | Blocks | Decision |
-|---|---|---|---|---|
-| DEC-01 | Duplicate-rating policy (one rating per user per resource? editable? one per completed session?) | SRS constraint says the team must define it before implementation | Resource reviews, session reviews | OPEN |
-| DEC-02 | Relationship between **`star`** (feed/leaderboard, FR-18–20) and **`resource_review.star_value`** (rating, FR-26/UC-07) | ER has both; SRS uses "star" for both | Leaderboard, ratings | OPEN |
-| DEC-03 | Is an **Alumni** role in scope? | SRS §1.1 mentions alumni; no FR, role, or ER field | Roles, registration | OPEN |
-| DEC-04 | Is the **Moderator** role in scope, and what does it do beyond approve notes / handle reports? | Only in the Use Case Diagram; not in SRS roles | Roles, RBAC | OPEN |
-| DEC-05 | Allowed upload formats | FR-12: PDF + videos · Proposal: PDF, DOCX, images, slides, videos · NFR-09: PDF/video/image | Upload, text extraction | OPEN |
-| DEC-06 | Meet link: generated by platform via Google Calendar API, or supplied by users? | Proposal + diagram: generated · SRS §3.7: user-supplied · FR-24: user proposes link · UC-10: "generated/facilitated" | Sessions | OPEN |
-| DEC-07 | How is **faculty** identity verified? | FR-02/UC-02: "any required verification" (undefined); ER has `verification` entity | Faculty registration | OPEN |
-| DEC-08 | University email **domain rules** for students/faculty | Not specified | Registration validation | OPEN |
-| DEC-09 | Resource metadata: teacher + section | Proposal/SRS: organise by course, teacher, semester, **section**; ER `resource` has only `course_id` | Resource model, filters | OPEN |
-| DEC-10 | Are videos text-indexed for RAG (transcription)? | Videos have no text; RAG needs text | AI scope | OPEN (default: **no**, RAG over documents only) |
-| DEC-11 | Reputation score formula + badges | Required (Proposal §4A, objective 8) but no ER fields or formula | Profile, mentor ranking | OPEN |
-| DEC-12 | Leaderboard: one combined list or separate for students/faculty? | FR-20 (users) vs FR-40 (faculty) | Leaderboard | OPEN |
-| DEC-13 | Frontend in TypeScript? Repo layout (monorepo vs two repos)? | Proposal specifies TS for backend only; deploy targets are separate (Vercel/Netlify vs Render/Railway) | Setup | OPEN (proposed: TS + monorepo, see 08) |
-| DEC-14 | WebSocket implementation (e.g. Socket.IO vs `ws`) | Diagram says "WebSocket" only | Chat, notifications | OPEN |
-| DEC-15 | Default LLM provider and embedding model | Proposal: ChatGPT *or* Gemini; diagram: ChatGPT primary, Gemini optional; embedding model unnamed | AI | OPEN |
-| DEC-16 | How are admin/moderator accounts created? | Not specified (no admin registration FR) | Admin bootstrap | OPEN (proposed: seed script) |
-| DEC-17 | FR-34 cross-reference error | SRS FR-34 cites "FR-48"; research post is FR-42/FR-43 | — | **RESOLVED in this doc set:** FR-34 refers to FR-42/FR-43 |
-| DEC-18 | Teacher AI tools in the UC diagram (generate slides, generate exam questions CT/Mid/Final, review/edit/export AI output, provide lectures to AI, view student progress) | Not in SRS FRs; Proposal §4G calls teacher tools "later phase" | Faculty AI | **Tagged `LATER`** unless you change it |
-| DEC-19 | Global feed has no phase in the timeline | FR-22 (public skill request) needs a feed | Skill requests | OPEN (minimal feed needed with Phase 9) |
-| DEC-20 | Session reminders: mechanism and timing | Proposal 4F lists reminders; no spec | Notifications | OPEN |
-| DEC-21 | Account deletion (NFR-19): hard delete vs anonymise | Not specified | Privacy | OPEN |
-| DEC-22 | What can a **pending-verification** account do? | UC-01/UC-02 say access "according to verification status" | Auth guards | OPEN |
-| DEC-23 | Who marks a session **completed**? | FR-26 requires "completed" status; no actor defined | Sessions | OPEN |
-| DEC-24 | "Consent/privacy settings" for sharing student email with faculty | UC-15 mentions it; no definition | Research interest | OPEN |
+| ID | Topic | Decision |
+|---|---|---|
+| DEC-01 | Duplicate ratings | One review per user per resource (editable); one review per completed session; uploader cannot review own resource. |
+| DEC-02 | Star vs review | Stars/leaderboard are **CUT**. `resource_review.star_value` is the only rating. |
+| DEC-03 | Alumni | Out of scope. |
+| DEC-04 | Moderator | Out of scope. Admin does all moderation. |
+| DEC-05 | Upload formats | **PDF only**, max `MAX_UPLOAD_MB` (default 20). |
+| DEC-06 | Meet link | **User pastes** a meeting link (allowed by SRS §3.7). Google Calendar generation = stretch. |
+| DEC-07 | Faculty verification | Same as students: email OTP + admin approval queue. |
+| DEC-08 | Email domains | Enforced via `ALLOWED_EMAIL_DOMAINS` env list. **Team must supply the real university domain(s).** |
+| DEC-09 | Resource metadata | `course_id` (gives department + semester), `course_faculty_id` (teacher, optional), `section` (optional). |
+| DEC-10 | Video / RAG over video | Videos are **CUT**. |
+| DEC-11 | Reputation / badges | **CUT.** Mentor profile shows average session rating + count (computed). |
+| DEC-12 | Leaderboard | **CUT.** |
+| DEC-13 | Repo / language | TypeScript for client + server; monorepo. |
+| DEC-14 | WebSocket | Socket.IO. |
+| DEC-15 | LLM / embeddings | Gemini API (LLM + embeddings) behind adapters; OpenAI swappable via env. |
+| DEC-16 | Admin accounts | Created by a seed script only. |
+| DEC-17 | FR-34 cross-ref | Moot (FR-34 is CUT). |
+| DEC-18 | Teacher AI tools | **CUT.** |
+| DEC-19 | Global feed | **CUT.** Public skill requests appear on an "Open requests" page. |
+| DEC-20 | Session reminders | **CUT.** |
+| DEC-21 | Account deletion | **Deferred.** NFR-19 is a documented gap for this semester. |
+| DEC-22 | Pending accounts | Can log in; may only see verification-status page, edit profile, change password. Everything else returns `NOT_VERIFIED`. |
+| DEC-23 | Session completion | Either participant may mark a **confirmed** session `completed`. Only the learner may review. |
+| DEC-24 | Research-interest consent | Moot (feature CUT). |
+| DEC-25 | Teacher without account `[ADD]` | `course_faculty` stores `teacher_name` (required) and optional `faculty_id`, so admins can add teachers who never registered. **Needs approval.** |
 
 ---
 
@@ -150,4 +134,5 @@ Status: `OPEN` until you fill **Decision**. Agents must treat `OPEN` as blocking
 
 | Date | File | Change |
 |---|---|---|
-| 2026-11-29 | all | v0.1 initial documentation set |
+| 2026-11-29 | all | v0.1 initial doc set |
+| 2026-12-02 | all | v0.2 scope cut to minimum deliverable: feed, stars, leaderboard, direct requests, faculty extras, reports, moderator, video, flashcards/viva/exam topics/note checker, reputation, view/download stats removed |

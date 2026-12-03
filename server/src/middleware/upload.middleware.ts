@@ -58,7 +58,9 @@ const createMimeFilter =
   }
 
 export const uploadResourceFile = multer({
-  storage: createDiskStorage('resources', RESOURCE_MIME_TO_EXT),
+  // Files are buffered in memory, then persisted by the storage adapter.
+  // This keeps uploads working on ephemeral containers and supports GridFS.
+  storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: createMimeFilter(
     new Set(Object.keys(RESOURCE_MIME_TO_EXT)),

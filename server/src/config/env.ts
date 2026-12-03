@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { z } from 'zod'
+import { STORAGE_PROVIDERS } from '../types/storage'
 
 const envSchema = z
   .object({
@@ -40,6 +41,8 @@ const envSchema = z
     GEMINI_CHAT_MODEL: z.string().min(1).default('gemini-2.5-flash'),
     GEMINI_EMBEDDING_MODEL: z.string().min(1).default('text-embedding-004'),
     ATLAS_VECTOR_INDEX: z.string().min(1).default('note_chunks_vector_index'),
+    STORAGE_PROVIDER: z.enum(STORAGE_PROVIDERS).default('gridfs'),
+    STORAGE_BUCKET_NAME: z.string().min(1).default('uploads'),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

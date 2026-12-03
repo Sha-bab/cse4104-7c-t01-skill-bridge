@@ -1,61 +1,66 @@
-# 03 — Non-Functional Requirements
+# 13 — Non-Functional Requirements (MVP)
 
-> `NFR-01`–`NFR-20` from the SRS. The **"How to meet"** and **"Verify"** columns are implementation guidance derived from the stack in `08`; they do not change the requirement.
+> `NFR-01`–`NFR-20` are from the SRS. "How to meet" and "Verify" are implementation guidance. The **MVP level** column says how far this semester goes.
+> Levels: **Full** = meet as written · **Reduced** = meet a smaller target, document the deviation · **Deferred** = not this semester (document as a known gap in the report).
 
 ## 1. Performance
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-01 | Pages load within 3 s under normal load. | Vite code-splitting, lazy routes, image optimisation, CDN-hosted frontend | Lighthouse / manual timing |
-| NFR-02 | Standard API requests respond within 2 s. | Indexes (see `06` §6), pagination, projection, no N+1 queries | Integration timing, load test |
-| NFR-03 | AI responses (summary, quiz, etc.) within 15 s for typical-length notes. | Pre-indexed chunks, bounded context size, timeout + retry, streaming for Q&A (see `09`) | Timed AI tests on sample notes |
-| NFR-04 | Chat messages delivered within 2 s. | WebSocket push; REST fallback (DEC-14) | WS latency test |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-01 | Pages load within 3 s | Full | Vite code-splitting, lazy routes, CDN frontend | Lighthouse |
+| NFR-02 | API responds within 2 s | Full | Indexes (`05` §6), pagination, no N+1 | Integration timing |
+| NFR-03 | AI responses within 15 s (typical notes) | Full | Pre-indexed chunks, bounded context, ~12 s timeout + retry, stream Q&A | Timed AI tests |
+| NFR-04 | Chat delivered within 2 s | Full | Socket.IO push, REST fallback | Latency test |
 
 ## 2. Security
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-05 | Passwords securely hashed, never plain text. | bcrypt; never log/return hashes | Unit test: stored value ≠ input; response schema excludes hash |
-| NFR-06 | Client–server over HTTPS. | HTTPS in hosting; HSTS; secure cookies | Deployment check |
-| NFR-07 | RBAC: users can't access faculty/admin functions; faculty can't access admin functions. | `requireRole()` middleware on every route; deny by default | Route-by-role test matrix (from `04`) |
-| NFR-08 | Admin panel separately protected; sessions expire after inactivity. | Separate admin login endpoint + route tree; short admin access-token TTL; idle timeout | Auth tests |
-| NFR-09 | Uploads validated for type (PDF/video/image) and size; scanned/sanitised. | MIME + magic-byte check, size limits, sanitised filenames, malware scan step (tool TBD), no direct execution paths | Upload abuse tests |
-| NFR-10 | Report screenshots and private chats visible only to authorised parties. | Ownership/participant checks; signed, expiring URLs for evidence | Access-control tests |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-05 | Passwords hashed | Full | bcrypt; never log/return hashes | Unit test |
+| NFR-06 | HTTPS | Full | Host HTTPS, HSTS, secure cookies | Deployment check |
+| NFR-07 | RBAC | Full | `requireRole` deny-by-default (`04`) | Role-matrix tests |
+| NFR-08 | Admin panel separate; idle expiry | Full | Separate login/route tree; short admin token TTL | Auth tests |
+| NFR-09 | Upload validation; scanned/sanitised | **Reduced** | PDF only; MIME + magic bytes; size cap; sanitised names; random keys. **Malware scanning deferred.** | Upload abuse tests |
+| NFR-10 | Private chats visible only to authorised parties | Full | Participant checks | Access-control tests |
 
-Additional baseline (derived, not in SRS): input validation on every route, rate limiting on auth/OTP/AI endpoints, CORS allow-list, helmet headers, no secrets in repo.
+Baseline: input validation on every route, rate limits on auth/OTP/AI/uploads, CORS allow-list, helmet, no secrets in repo.
+(Report-screenshot protection in the SRS applies to CUT reporting.)
 
-## 3. Usability and Compatibility
+## 3. Usability and compatibility
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-11 | Responsive: desktop, tablet, mobile browsers. | Tailwind responsive utilities, mobile-first (`design.md`) | Device-width checks |
-| NFR-12 | Recent Chrome, Firefox, Edge, Safari. | Avoid non-standard APIs; test matrix | Cross-browser smoke test |
-| NFR-13 | New user can upload a note or send a skill request without training. | Short forms, inline help, clear empty states | Usability walkthrough with a new user |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-11 | Responsive | Full | Tailwind mobile-first (`12`) | Device-width checks |
+| NFR-12 | Chrome, Firefox, Edge, Safari | Full | Standard APIs | Smoke test |
+| NFR-13 | New user can upload a note / post a request without training | Full | Short forms, inline help | Walkthrough with a new user |
 
-## 4. Reliability and Availability
+## 4. Reliability
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-14 | ≥ 99% availability. | Managed hosting (Render/Railway, Vercel/Netlify), health endpoint, uptime monitor | Monitor reports |
-| NFR-15 | Regular automated backups of DB and uploaded files. | Atlas backups; storage provider versioning/backups | Restore test |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-14 | ≥ 99% availability | **Reduced** | Managed hosting, `/health`, uptime monitor. Free-tier cold starts may break the target; report measured uptime | Monitor |
+| NFR-15 | Automated backups (DB + files) | **Reduced** | Atlas backups if the tier allows; otherwise scheduled `mongodump`; storage-provider versioning | Restore test once |
 
-## 5. Scalability and Maintainability
+## 5. Scalability and maintainability
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-16 | Support ≥ 1,000 concurrent users, scalable further. | Stateless API (JWT), connection pooling, indexed queries, background jobs for heavy work | Load test (target 1,000 concurrent) |
-| NFR-17 | Modular code so new features (e.g. new AI tools) can be added easily. | Domain modules (`08` §4); AI **tool registry** (`09` §6) | Code review checklist |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-16 | ≥ 1,000 concurrent users | **Reduced** | Stateless API (JWT), pooling, indexes, async indexing. Smoke load test at a smaller number; document result | k6/Artillery |
+| NFR-17 | Modular code; new AI tools easy | Full | Domain modules (`03` §4); AI tool registry (`10` §6) | Code review |
 
-## 6. Privacy and Data Protection
+## 6. Privacy
 
-| ID | Requirement | How to meet | Verify |
-|---|---|---|---|
-| NFR-18 | Email/ID not shown to others except where a feature requires it (e.g. faculty research interest). | Public-profile serializer omits `email`, `institutional_id` | Serializer tests |
-| NFR-19 | Users can request deletion of account and personal data. | Deletion request flow (DEC-21) | Manual + test |
-| NFR-20 | Notes uploaded to AI are used only for the requesting user and not shown to others. | Private chunks filtered by `owner_id` in vector search; private files in private storage | Cross-user retrieval test (must fail) |
+| ID | Requirement | MVP level | How to meet | Verify |
+|---|---|---|---|---|
+| NFR-18 | Email/ID not shown to others | Full | Public-profile serializer omits them (no exception flow in MVP) | Serializer tests |
+| NFR-19 | Users can request account deletion | **Deferred** (DEC-21) | Document as known gap | — |
+| NFR-20 | AI-uploaded notes private to uploader | Full | `owner_id` filter in vector search; private storage | Cross-user retrieval test (must fail) |
 
-## 7. Constraints and Assumptions (SRS §3.7)
-- Web application; requires internet.
-- AI features depend on an external AI service/API.
-- Online sessions rely on external meeting links (see DEC-06).
-- Admins are responsible for timely review of notes and reports.
+## 7. Constraints and assumptions
+- Web app, internet required.
+- AI depends on an external API (Gemini by default).
+- Online sessions use meeting links pasted by users.
+- Admins review notes and ID verifications in a timely way.
+
+## 8. Deviations to state in the project report
+NFR-09 (no malware scan), NFR-14 (best-effort uptime), NFR-15 (tier-dependent backups), NFR-16 (smaller load target), NFR-19 (deferred).
