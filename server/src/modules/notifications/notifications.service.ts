@@ -1,5 +1,6 @@
 import { Types } from 'mongoose'
 import { Notification, NotificationRelatedType } from '../../models'
+import { emitToUser } from '../../sockets/emitter'
 import { notFound } from '../../utils/errors'
 import { getPagination } from '../../utils/pagination'
 import { assertId } from '../../utils/ids'
@@ -14,8 +15,8 @@ export async function notify(input: {
   message: string
 }) {
   try {
-    await Notification.create(input)
-    // Socket.IO push ("notification:new") is added with the chat step
+    const n = await Notification.create(input)
+    emitToUser(String(input.recipient_id), 'notification:new', n)
   } catch (err) {
     console.error('notify failed:', err)
   }

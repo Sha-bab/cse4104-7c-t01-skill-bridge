@@ -7,9 +7,12 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import adminRouter from './modules/admin/admin.routes'
 import aiRouter from './modules/ai/ai.routes'
 import authRouter from './modules/auth/auth.routes'
+import chatRouter from './modules/chat/chat.routes'
 import coursesRouter, { departmentsRouter } from './modules/courses/courses.routes'
 import notificationsRouter from './modules/notifications/notifications.routes'
 import resourcesRouter from './modules/resources/resources.routes'
+import sessionsRouter from './modules/sessions/sessions.routes'
+import skillRequestsRouter from './modules/skill-requests/skill-requests.routes'
 import skillsRouter, { mySkillsRouter } from './modules/skills/skills.routes'
 import usersRouter from './modules/users/users.routes'
 
@@ -35,7 +38,9 @@ app.use('/api/v1/users', usersRouter)
 app.use('/api/v1/resources', resourcesRouter)
 app.use('/api/v1/notifications', notificationsRouter)
 app.use('/api/v1/ai', aiRouter)
-// Next modules: skill-requests, sessions, chat
+app.use('/api/v1/skill-requests', skillRequestsRouter)
+app.use('/api/v1/sessions', sessionsRouter)
+app.use('/api/v1/conversations', chatRouter)
 
 app.use(notFoundHandler)
 app.use(errorHandler)

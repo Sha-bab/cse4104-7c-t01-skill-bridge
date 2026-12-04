@@ -1,7 +1,6 @@
 import { Types } from 'mongoose'
-import { FacultyProfile, Profile, User } from '../../models'
+import { FacultyProfile, Profile, SessionReview, User, UserSkill } from '../../models'
 import { publicUser } from '../auth/auth.service'
-import { getMySkills } from '../skills/skills.service'
 import { notFound, unauthenticated } from '../../utils/errors'
 
 const DEPT_FIELDS = 'department_name department_code'
@@ -50,7 +49,23 @@ export async function getPublicProfile(id: string) {
       ? await FacultyProfile.findOne({ user_id: user._id }).populate('department_id', DEPT_FIELDS).lean()
       : await Profile.findOne({ user_id: user._id }).populate('department_id', DEPT_FIELDS).lean()
 
-  const skills = user.role === 'student' ? await getMySkills(user.id) : undefined
+  const skillRows: any[] = await UserSkill.find({ user_id: user._id }).populate('skill_id', 'skill_name category').lean()
+  const skills = skillRows
+    .filter((s) => s.skill_id)
+    .map((s) => ({
+      skill_id: s.skill_id._id,
+      skill_name: s.skill_id.skill_name,
+      category: s.skill_id.category,
+      skill_type: s.skill_type,
+      proficiency_level: s.proficiency_level,
+    }))
+
+  // BR-S10: mentor rating = average and count of session reviews (computed, not stored)
+  const [agg] = await SessionReview.aggregate([
+    { $match: { mentor_id: user._id } },
+    { $group: { _id: null, avg: { $avg: '$rating' }, count: { $sum: 1 } } },
+  ])
+  const mentor_rating = { average: agg ? Math.round(agg.avg * 10) / 10 : null, count: agg?.count ?? 0 }
 
   return {
     id: user.id,
@@ -63,6 +78,7 @@ export async function getPublicProfile(id: string) {
     section: p?.section,
     expertise: p?.expertise,
     achievements: p?.achievements,
-    ...(skills ? { skills } : {}),
+    skills,
+    mentor_rating,
   }
 }
