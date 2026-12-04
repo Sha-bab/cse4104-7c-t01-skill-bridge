@@ -107,7 +107,7 @@ The AI assistant uses Retrieval-Augmented Generation (RAG) to answer questions f
 | FR-22 | A student can post a public skill request describing what they want to learn; it appears on an "Open requests" page. |
 | FR-G09 | Any other student can volunteer for an open request; several students can volunteer. |
 | FR-G10 | The learner can view volunteer profiles and select exactly one mentor. |
-| FR-24 | The learner or mentor can propose a session with date, time, mode (online or in person) and a pasted meeting link or location; the other party confirms. |
+| FR-24 | The learner or mentor can schedule a session directly with date, time, mode (online or in person) and a pasted meeting link or location. |
 | FR-25 | The learner and selected mentor can exchange text messages in real time. |
 | FR-26 | After a session is completed, the learner can rate (1–5) and review the mentor. |
 
@@ -130,7 +130,7 @@ The AI assistant uses Retrieval-Augmented Generation (RAG) to answer questions f
 | FR-48 | Admins can view users and faculty, and suspend, block or reinstate accounts with a reason. |
 | FR-51 | Admins must review and approve a note before publication, and can reject it with a reason. |
 | FR-54 | Admins can add and edit courses. |
-| FR-55 | Admins can add teachers against courses; a teacher may exist without a user account. |
+| FR-55 | Admins can assign verified faculty users as teachers against courses. |
 
 ### 2.4 General system functions
 

@@ -23,7 +23,7 @@
 |---|---|---|---|---|
 | POST | `/auth/register/student` | Anon | name, email, institutional_id, password, department_id, semester, section → creates account, sends OTP | FR-01 |
 | POST | `/auth/register/faculty` | Anon | name, email, password, department_id, expertise, achievements → creates account, sends OTP | FR-02 |
-| POST | `/auth/verify-email` | Anon | email + otp → `email_verified`; ID check `pending` | G02 |
+| POST | `/auth/verify-email` | Anon | email + otp → `is_email_verified: true`; ID check `pending` | G02 |
 | POST | `/auth/resend-otp` | Anon | rate-limited | G02 |
 | POST | `/auth/login` | Anon | `identifier` (email or student ID) + password; 403 `ACCOUNT_BLOCKED/SUSPENDED` with `details.reason` | FR-03/04/06 |
 | POST | `/auth/admin/login` | Anon | admin login | FR-05/46 |
@@ -35,7 +35,7 @@
 
 | Method | Path | Role | Purpose | FR |
 |---|---|---|---|---|
-| GET | `/users/me` | Any* | own account, profile, `verification_status` (*unverified allowed) | FR-08 |
+| GET | `/users/me` | Any* | own account, profile, `verification_status`, `verification_reject_reason?` (*unverified allowed) | FR-08 |
 | PATCH | `/users/me` | S,F* | name, bio, semester, section; faculty: department/expertise/achievements | FR-09, 35 |
 | PUT | `/users/me/avatar` | S,F | multipart image (PNG/JPEG, size-limited) | FR-09 |
 | GET | `/users/me/dashboard` | S,F | my notes, my requests, notifications summary | FR-08 |
@@ -54,18 +54,18 @@
 | GET | `/courses/:id` | Any | course + its teachers | |
 | POST | `/admin/courses` | A | add course | FR-54 |
 | PATCH | `/admin/courses/:id` | A | edit course | UC-16 |
-| POST | `/admin/courses/:id/teachers` | A | `{teacher_name, faculty_id?}` | FR-55 |
-| DELETE | `/admin/courses/:id/teachers/:teacher_id` | A | remove | FR-55 |
+| POST | `/admin/courses/:id/teachers` | A | `{faculty_id}` (verified `faculty` user) | FR-55 |
+| DELETE | `/admin/courses/:id/teachers/:facultyId` | A | remove teacher from course | FR-55 |
 
 ## 5. Notes — `/resources`
 
 | Method | Path | Role | Purpose | FR/BR |
 |---|---|---|---|---|
-| POST | `/resources` | S,F | multipart: file (PDF), title, description?, course_id, course_faculty_id?, section? → `pending` | FR-12/13/37, BR-R01 |
-| GET | `/resources` | Any | **approved only**; filters `q, course_id, course_code, course_faculty_id, department_id, semester, section, sort=rating|recent` | FR-60, G16 |
+| POST | `/resources` | S,F | multipart: `file` (PDF), `title`, `description?`, `course_id`, `faculty_id?`, `section?` → `pending` | FR-12/13/37, BR-R01 |
+| GET | `/resources` | Any | **approved only**; filters `q, course_id, course_code, faculty_id, department_id, semester, section, sort=rating|recent` | FR-60, G16 |
 | GET | `/resources/mine` | S,F | own incl. pending/rejected + `rejection_reason` | FR-14 |
-| GET | `/resources/:id` | Any | detail (approved; owner/admin may see non-approved) | |
-| GET | `/resources/:id/download` | Any | signed URL (approved only) | FR-16 |
+| GET | `/resources/:id` | Any | detail (approved; owner may see non-approved) | |
+| GET | `/resources/:id/download` | Any | streams PDF from GridFS (approved, or owner) | FR-16 |
 | GET | `/resources/:id/reviews` | Any | reviews + average + count | FR-60 |
 | PUT | `/resources/:id/reviews` | S,F | upsert own `{star_value, review_text}`; not own resource | UC-07, BR-R10 |
 
@@ -73,7 +73,7 @@
 
 | Method | Path | Role | Purpose | FR |
 |---|---|---|---|---|
-| POST | `/skill-requests` | S | `{skill_id, description}` → `open`, public | FR-22 |
+| POST | `/skill-requests` | S | `{skill_id, topic_description}` → `open`, public | FR-22 |
 | GET | `/skill-requests` | S | open requests `?skill_id=&q=` | FR-22 |
 | GET | `/skill-requests/mine` | S | my requests (any status) | |
 | GET | `/skill-requests/volunteered` | S | requests I volunteered for | |
@@ -83,12 +83,11 @@
 | GET | `/skill-requests/:id/volunteers` | learner | with public profiles | UC-09 |
 | POST | `/skill-requests/:id/select-mentor` | learner | `{volunteer_id}` → `mentor_selected`, creates conversation | G10 |
 | POST | `/skill-requests/:id/cancel` | learner | | |
-| POST | `/sessions` | learner/mentor | `{request_id, session_mode, scheduled_at, location?, meeting_link?}` → `proposed` | FR-24 |
+| POST | `/sessions` | learner/mentor | `{request_id, session_mode, scheduled_at, meeting_link}` → `scheduled` | FR-24 |
 | GET | `/sessions` | participants | `?status=` | |
 | GET | `/sessions/:id` | participants | | |
-| PATCH | `/sessions/:id` | participants | reschedule (not completed) → back to `proposed` | FR-24 |
-| POST | `/sessions/:id/confirm` | non-proposer | → `confirmed`; request → `scheduled` | |
-| POST | `/sessions/:id/complete` | participants | confirmed only (DEC-23) | FR-26 |
+| PATCH | `/sessions/:id` | participants | edit `session_mode`, `scheduled_at`, `meeting_link` (scheduled only) | FR-24 |
+| POST | `/sessions/:id/complete` | participants | scheduled only → `completed` (also marks request `completed`) (DEC-23) | FR-26 |
 | POST | `/sessions/:id/cancel` | participants | | |
 | POST | `/sessions/:id/review` | learner | `{rating, review_text}`; completed only; once | FR-26 |
 
@@ -146,9 +145,11 @@ No relevant context → `grounded: false`, no invented answer (BR-AI02).
 | POST | `/admin/verifications/:id/approve` | → `verified`; notify | G01 |
 | POST | `/admin/verifications/:id/reject` | `{reason}` → `rejected`; notify | G01 |
 | GET | `/admin/resources/pending` | queue | FR-51 |
-| GET | `/admin/resources/:id/file` | signed URL to preview pending file | FR-51 |
-| POST | `/admin/resources/:id/approve` | → `approved`; triggers indexing; notifies uploader | FR-51, 14 |
+| GET | `/admin/resources/:id/file` | streams PDF from GridFS to preview pending file | FR-51 |
+| POST | `/admin/resources/:id/approve` | → `approved`; triggers background indexing; notifies uploader | FR-51, 14 |
 | POST | `/admin/resources/:id/reject` | `{reason}` required; notifies uploader | FR-51, 14 |
+| POST | `/admin/resources/:id/reindex` | re-runs RAG indexing for one approved note | |
+| POST | `/admin/resources/reindex-all` | re-runs RAG indexing for all unindexed/failed approved notes | |
 | GET | `/admin/users` | `?role=&account_status=&q=` | FR-48 |
 | GET | `/admin/users/:id` | | FR-48 |
 | PATCH | `/admin/users/:id/status` | `{account_status: active\|suspended\|blocked, reason}`; reason required unless `active` | FR-48 |

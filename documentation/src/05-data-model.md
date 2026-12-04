@@ -6,7 +6,7 @@
 > - Relations are ObjectId refs (not embedded), as in the ER.
 
 **Removed from the ER (CUT):** `class_seminar`, `project`, `resource_interaction`, `feed_post`, `star`, `research_interest`, `report`, `moderation_action`.
-**Added:** `resource_chunk`, `refresh_token`.
+**Added:** `note_chunk` (`NoteChunk`, collection `notechunks`). (Refresh token hashes are stored directly on `User.refresh_token_hash`.)
 
 ## 1. Conventions
 - `_id: ObjectId` on every collection. `[ADD]` timestamps via Mongoose `timestamps: true` (`created_at`, `updated_at`).
@@ -26,9 +26,12 @@
 | institutional_id | string | unique; student ID. Faculty: optional/employee ID |
 | password_hash | string | bcrypt |
 | role | string | `student`, `faculty`, `admin` |
-| verification_status | string | `unverified`, `email_verified`, `verified`, `rejected` |
-| account_status | string | `active`, `suspended`, `blocked` |
-| `[ADD]` status_reason | string | shown at login when suspended/blocked (FR-06) |
+| is_email_verified | boolean | `false` until OTP verified |
+| verification_status | string | `pending`, `verified`, `rejected` (admin ID check) |
+| account_status | string | `active`, `restricted`, `suspended`, `blocked`, `deleted` |
+| restriction_reason | string | shown at login/requests when suspended or blocked (FR-06) |
+| verification_reject_reason | string | shown on `/users/me` when `verification_status = rejected` |
+| refresh_token_hash | string | SHA-256 hash of active refresh token (one session per user) |
 
 **profile** (students)
 `user_id` (unique) · `department_id` · `profile_picture` (URL) · `bio` · `semester` · `section`
@@ -52,9 +55,8 @@
 | Field | Type | Notes |
 |---|---|---|
 | course_id | ObjectId → course | |
-| faculty_id | ObjectId → user | **optional** (DEC-25) |
-| `[ADD]` teacher_name | string | required (DEC-25) |
-| | | unique `{course_id, teacher_name}` |
+| faculty_id | ObjectId → user | required, verified `faculty` user (DEC-25) |
+| | | unique `{course_id, faculty_id}` |
 
 ### 2.2 Skills
 
@@ -71,10 +73,10 @@
 | recipient_id | ObjectId → user | **unused in MVP** (kept for direct requests later) |
 | selected_mentor_id | ObjectId → user | set on selection |
 | request_type | string | always `public` in MVP |
-| status | string | `open`, `mentor_selected`, `scheduled`, `completed`, `cancelled` |
-| `[ADD]` description | string | topic/details |
+| status | string | `open`, `mentor_selected`, `completed`, `cancelled` |
+| topic_description | string | topic/details |
 
-**volunteer** — `request_id` · `volunteer_id` (unique with request_id) · `status` (`pending`, `selected`, `not_selected`, `withdrawn`)
+**volunteer** — `request_id` · `volunteer_id` (unique with request_id) · `status` (`pending`, `selected`, `declined`, `withdrawn`)
 
 **session**
 | Field | Type | Notes |
@@ -83,10 +85,8 @@
 | learner_id, mentor_id | ObjectId → user | |
 | session_mode | string | `online`, `in_person` |
 | scheduled_at | date | |
-| meeting_link | string | pasted by user (online) |
-| status | string | `proposed`, `confirmed`, `completed`, `cancelled` |
-| `[ADD]` location | string | in-person |
-| `[ADD]` proposed_by | ObjectId → user | |
+| meeting_link | string | pasted URL (`online`) or location (`in_person`) |
+| status | string | `scheduled`, `completed`, `cancelled` |
 
 **session_review** — `session_id` (unique, DEC-01) · `reviewer_id` (= session.learner_id) · `mentor_id` · `rating` int 1–5 · `review_text`
 
@@ -99,15 +99,16 @@
 | course_id | ObjectId → course | gives department + semester |
 | reviewed_by | ObjectId → user | admin who decided |
 | title | string | |
-| file_url | string | storage key |
-| resource_type | string | `note` (PDF only in MVP) |
+| file_url | string | `/api/v1/resources/:id/download` |
+| storage_key | string | GridFS file ObjectId |
+| resource_type | string | `pdf` (PDF only in MVP) |
 | approval_status | string | **`pending`, `approved`, `rejected`** (fixed by SRS) |
-| `[ADD]` rejection_reason | string | required when rejected |
-| `[ADD]` reviewed_at | date | |
-| `[ADD]` description | string | |
-| `[ADD]` course_faculty_id, section | ObjectId, string | teacher + section (DEC-09), optional |
-| `[ADD]` file_meta | `{mime, size, original_name}` | |
-| `[ADD]` index_status | string | `not_indexed`, `indexing`, `indexed`, `failed` |
+| rejection_reason | string | required when rejected |
+| reviewed_at | date | |
+| description | string | |
+| faculty_id, section | ObjectId, string | verified faculty teacher + section (DEC-09), optional |
+| mime_type, file_size, original_name | string, number, string | PDF metadata |
+| index_status, index_error | string, string | `not_indexed`, `pending`, `indexed`, `failed` |
 
 **resource_review** — `resource_id` · `reviewer_id` · `star_value` int 1–5 · `review_text` · unique `{resource_id, reviewer_id}`
 
@@ -124,21 +125,21 @@
 
 **ai_output** — `interaction_id` · `prompt` · `generated_response` (JSON string/text per `10`) · `output_type` · `[ADD]` `source_refs: [{chunk_id, resource_id, page, snippet}]`
 
-**`[ADD]` resource_chunk** (required by Atlas Vector Search)
+**`note_chunk`** (collection `notechunks`, required by Atlas Vector Search)
 | Field | Type | Notes |
 |---|---|---|
-| scope | string | `public` or `private` |
-| resource_id | ObjectId | public |
-| interaction_id | ObjectId | private |
+| visibility | string | `public_approved` or `private` |
+| resource_id | ObjectId | public approved notes |
+| interaction_id | ObjectId | private uploads |
 | owner_id | ObjectId → user | **mandatory filter for private** |
-| course_id | ObjectId | filter |
-| chunk_index, page | int | |
-| text | string | |
-| embedding | number[] | dimension = `EMBEDDING_DIM` |
+| source_title | string | |
+| chunk_index | int | |
+| content | string | |
+| embedding | number[] | dimension = `EMBEDDING_DIM` (`768`) |
 
 ### 2.6 Communication and notifications
 
-**conversation** — `participants` ObjectId[] (2) · `conversation_type` (`session`) · `[ADD]` `request_id`
+**conversation** — `participants` ObjectId[] (2) · `conversation_type` (`skill_exchange`) · `last_message_at` (one per pair of students)
 **message** — `conversation_id` · `sender_id` (must be participant) · `message_text` · `created_at`
 
 **notification**
@@ -151,7 +152,7 @@
 | is_read | boolean | default false |
 
 ### 2.7 Auth support
-**`[ADD]` refresh_token** — `user_id` · `token_hash` · `expires_at` · `revoked` · `user_agent`
+Refresh token hashes are stored directly on `User.refresh_token_hash` (one active session per user).
 
 ## 3. Relationships
 
@@ -163,24 +164,22 @@ course 1─* resource ; course 1─* course_faculty
 skill 1─* user_skill, skill_request
 skill_request 1─* volunteer ; skill_request 1─* session
 session 1─1 session_review
-resource 1─* resource_review, resource_chunk
+resource 1─* resource_review, note_chunk
 ai_interaction 1─* ai_output
 conversation 1─* message
 ```
 
-## 4. Proposed additions — approval checklist
-- [ ] `user.status_reason`
-- [ ] `verification.expires_at/attempts/reviewed_by/reviewed_at/reject_reason`
-- [ ] `course_faculty.teacher_name` (+ optional `faculty_id`) — DEC-25
-- [ ] `resource.rejection_reason/reviewed_at/description/course_faculty_id/section/file_meta/index_status`
-- [ ] `resource_chunk` collection
-- [ ] `skill_request.description`
-- [ ] `session.location/proposed_by`
-- [ ] `ai_output.source_refs`
-- [ ] `conversation.request_id`
-- [ ] `refresh_token` collection
-- [ ] timestamps on all collections
-- [ ] `faculty_profile.profile_picture/bio`
+## 4. Proposed additions — approval checklist (implemented)
+- [x] `user.restriction_reason` / `verification_reject_reason` / `refresh_token_hash` / `is_email_verified`
+- [x] `verification.expires_at/attempts`
+- [x] `course_faculty` links verified `faculty` users (`{course_id, faculty_id}`) — DEC-25
+- [x] `resource.rejection_reason/reviewed_at/description/faculty_id/section/storage_key/original_name/mime_type/file_size/index_status/index_error`
+- [x] `note_chunk` (`notechunks`) collection
+- [x] `skill_request.topic_description`
+- [x] `session.meeting_link` (online URL or in-person location)
+- [x] `ai_output.citations`
+- [x] timestamps on all collections
+- [x] `faculty_profile.profile_picture/bio`
 
 ## 5. Validation rules
 - `email` lowercased/trimmed; `institutional_id` trimmed.
@@ -197,7 +196,7 @@ conversation 1─* message
 | profile / faculty_profile | `user_id` unique |
 | verification | `{user_id, verification_type}`; `{status, verification_type}` |
 | course | `{department_id, course_code}` unique; `semester` |
-| course_faculty | `{course_id, teacher_name}` unique |
+| course_faculty | `{course_id, faculty_id}` unique |
 | resource | `{approval_status, course_id}`; `uploader_id`; text index on `title`/`description` |
 | resource_review | `{resource_id, reviewer_id}` unique |
 | user_skill | `{user_id, skill_type}`; `skill_id` |
@@ -208,4 +207,4 @@ conversation 1─* message
 | conversation | `participants` |
 | message | `{conversation_id, created_at}` |
 | notification | `{recipient_id, is_read, created_at}` |
-| resource_chunk | Atlas Vector index on `embedding` with filter fields `scope`, `owner_id`, `course_id`, `resource_id`, `interaction_id`; normal index `resource_id` |
+| note_chunk (`notechunks`) | Atlas Vector index (`note_chunks_vector_index`) on `embedding` (`768` dims) with filter fields `visibility`, `owner_id`, `resource_id`, `interaction_id`; normal index `resource_id` |

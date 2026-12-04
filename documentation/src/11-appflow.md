@@ -35,7 +35,7 @@ flowchart TD
   C --> D{"Correct OTP before expiry?"}
   D -- No --> E["Error, resend, attempt limit"]
   E --> D
-  D -- Yes --> F["email_verified"]
+  D -- Yes --> F["is_email_verified = true"]
   F --> G["Admin ID queue: pending"]
   G --> H{"Admin decision"}
   H -- Approve --> I["verified: full access"]
@@ -85,11 +85,9 @@ flowchart LR
 stateDiagram-v2
   [*] --> open: learner posts request
   open --> mentor_selected: learner selects a volunteer
-  mentor_selected --> scheduled: session confirmed
-  scheduled --> completed: session completed
+  mentor_selected --> completed: session completed
   open --> cancelled
   mentor_selected --> cancelled
-  scheduled --> cancelled
   completed --> [*]: learner reviews mentor
 ```
 
@@ -106,8 +104,8 @@ sequenceDiagram
   L->>P: View profiles, select one
   P-->>M: Notify selected; chat opens
   L->>M: Chat to agree time and mode
-  M->>P: Propose session (pasted link or location)
-  L->>P: Confirm
+  M->>P: Schedule session (pasted link or location)
+  P-->>L: Notify session scheduled
   Note over L,M: Session happens
   L->>P: Mark complete (either party can) and review mentor
 ```
@@ -138,7 +136,7 @@ flowchart TD
 | Note approved / rejected (+reason) | Uploader |
 | New volunteer | Learner |
 | Mentor selected | Mentor |
-| Session proposed / confirmed / rescheduled / cancelled / completed | Other participant |
+| Session scheduled / updated / cancelled / completed | Other participant |
 | New chat message | Recipient |
 | Account suspended / blocked / reinstated | User |
 

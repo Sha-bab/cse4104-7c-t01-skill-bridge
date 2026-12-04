@@ -57,7 +57,7 @@
 | FR-48 | View/manage users and faculty. | **Adjusted:** suspend / block / reinstate (no hard remove) |
 | FR-51 | Approve or reject notes (reason on reject). | |
 | FR-54 | Add courses. | |
-| FR-55 | Add teachers against courses. | `teacher_name`, optional account (DEC-25) |
+| FR-55 | Add teachers against courses. | Verified `faculty` user linked via `CourseFaculty` (DEC-25) |
 
 ## 5. General system
 

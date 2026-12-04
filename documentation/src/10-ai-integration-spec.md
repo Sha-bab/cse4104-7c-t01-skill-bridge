@@ -25,7 +25,7 @@ flowchart LR
   U["Approved note or private PDF"] --> X["Extract text"]
   X --> C["Chunk"]
   C --> E["Embed (adapter)"]
-  E --> V[("resource_chunk + vector index")]
+  E --> V[("NoteChunk (notechunks) + vector index")]
   Q["User request"] --> R["Retrieve top-k with scope filter"]
   V --> R
   R --> P["Build prompt"]
@@ -37,20 +37,20 @@ flowchart LR
 ### 3.1 Ingestion
 | Step | Detail |
 |---|---|
-| Trigger | (a) Admin approves a resource → `public`. (b) User uploads a private PDF → `private`. **Never** index `pending`/`rejected`. |
-| Extract | PDF text only. Scanned PDF with no text → `index_status: failed` + clear message. |
-| Chunk | ~500–800 tokens, 10–15% overlap, split on paragraph boundaries; keep `page` per chunk. |
-| Embed | Batch via `embeddings` adapter; store vector + `scope`, `owner_id`, `course_id`, `resource_id`/`interaction_id`, `page`, `chunk_index`. |
+| Trigger | (a) Admin approves a resource → `public_approved`. (b) User uploads a private PDF → `private`. **Never** index `pending`/`rejected`. |
+| Extract | PDF text only (`pdf-parse`). Scanned PDF with no text → `index_status: failed` + clear message. |
+| Chunk | `2500` chars (~600 tokens), `300`-char overlap, max `300` chunks, split on paragraph/sentence boundaries. |
+| Embed | Batch via `lib/embeddings.ts` (`gemini-embedding-001`, `EMBEDDING_DIM=768`); store vector + `visibility`, `owner_id`, `resource_id`/`interaction_id`, `chunk_index`. |
 | Status | Update `index_status`; run async (never block upload/approval). |
 | Delete | Delete chunks when a resource or interaction is deleted. |
 
 ### 3.2 Retrieval
-- Atlas `$vectorSearch`, `numCandidates` > `limit`, top-k ≈ 5–8.
+- Atlas `$vectorSearch` (`note_chunks_vector_index`), `numCandidates: 100`, `limit: 6`.
 - **Mandatory filter (NFR-20):**
-  - Public Q&A: `scope = "public"` (optionally narrowed by `course_id` / `resource_id`).
-  - Private: `scope = "private" AND owner_id = <current user> AND interaction_id = <thread>`.
+  - Public Q&A: `visibility = "public_approved"` (optionally narrowed by `resource_id`).
+  - Private: `visibility = "private" AND owner_id = <current user> AND interaction_id = <thread>`.
   - **Never** return private chunks to another user. Test required.
-- Minimum-similarity threshold; if no chunk passes → no-context path (§4.3).
+- Minimum-similarity threshold (`AI_MIN_SCORE`, default `0.65`); if no chunk passes → no-context path (§4.3).
 
 ### 3.3 Generation
 - Structured outputs use JSON mode / schema-constrained output; validate against §5; on invalid JSON retry once with a repair prompt, then `AI_UNAVAILABLE`.
@@ -114,7 +114,7 @@ Adding a tool = one new file + `register()`; **no change** to routes, storage or
 ## 7. Data stored
 - `ai_interaction`: user, source, `resource_id` or `private_file_url`, type.
 - `ai_output`: prompt, `generated_response`, `output_type`, `source_refs`.
-- `resource_chunk`: vectors + text (`05-data-model.md` §2.5).
+- `note_chunk` (`NoteChunk`, collection `notechunks`): vectors + text (`05-data-model.md` §2.5).
 - Visible only to the owner (BR-AI05). Deleting an interaction deletes its private chunks and file.
 
 ## 8. Performance and cost controls
@@ -124,7 +124,7 @@ Adding a tool = one new file + `register()`; **no change** to routes, storage or
 | Token cost | Cap note size and quiz `count`; cache public-note outputs per `(resource_id, type, options-hash)` |
 | Abuse | Per-user rate limit and daily quota |
 | Outage | `AI_UNAVAILABLE` with retry hint |
-| Embedding dimension | Fixed by `EMBEDDING_MODEL`/`EMBEDDING_DIM`; changing the model requires re-indexing everything |
+| Embedding dimension | Fixed by `GEMINI_EMBEDDING_MODEL`/`EMBEDDING_DIM` (`768`); changing the model requires re-indexing everything |
 
 ## 9. Evaluation (before release)
 - 20 questions from real course notes: answer correctness, citation correctness, "not found" behaviour.

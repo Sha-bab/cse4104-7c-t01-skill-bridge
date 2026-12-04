@@ -11,8 +11,8 @@
 | Database | MongoDB Atlas + Mongoose |
 | Vector search | MongoDB Atlas Vector Search |
 | Auth | JWT access + refresh tokens; bcrypt |
-| File storage | Cloudinary **or** S3 / Cloudflare R2 (pick one; behind adapter) |
-| AI | Gemini API for LLM + embeddings (DEC-15), behind adapters; OpenAI swappable |
+| File storage | MongoDB GridFS (`lib/storage.ts`, bucket `STORAGE_BUCKET_NAME`, default `uploads`) |
+| AI | Gemini API (`gemini-3.5-flash` + `gemini-embedding-001` at 768 dims) via plain HTTP (`lib/geminiHttp.ts`, `lib/llm.ts`, `lib/embeddings.ts`) |
 | Email | Resend, SendGrid or Brevo (pick one; behind adapter) |
 | Real-time | Socket.IO (DEC-14) |
 | Deployment | Vercel/Netlify (frontend), Render/Railway (backend), GitHub Actions (CI) |
@@ -56,18 +56,19 @@ skill-bridge/
 
 ```
 server/src/
-├─ app.ts · server.ts          # express + http/socket bootstrap
-├─ config/                     # env validation
+├─ app.ts · index.ts           # express + http/socket bootstrap
+├─ config/                     # env validation (env.ts, db.ts)
 ├─ middleware/                 # authenticate, requireRole, requireVerified, validate, upload, rateLimit, errorHandler
-├─ lib/                        # adapters: storage, mailer, llm, embeddings
-├─ jobs/                       # indexing job (in-process)
-├─ sockets/                    # chat + notification gateway
-├─ utils/                      # logger, pagination, serializers, errors, pdf validation
+├─ lib/                        # storage (GridFS), mailer (Resend/console), geminiHttp, llm, embeddings
+├─ models/                     # 29 Mongoose models + index.ts
+├─ seed/                       # seed.ts, syncIndexes.ts, checkGemini.ts
+├─ sockets/                    # index.ts + emitter.ts (chat + notification gateway)
+├─ utils/                      # asyncHandler, errors, ids, pagination, response, search, tokens
 └─ modules/
-   ├─ auth/            ├─ users/ (profile, skills)    ├─ courses/ (departments, courses, teachers)
-   ├─ resources/       ├─ skill-requests/ (requests, volunteers)
-   ├─ sessions/        ├─ chat/            ├─ notifications/
-   ├─ ai/ (ingestion, retrieval, tools/*, interactions)
+   ├─ auth/            ├─ users/ (profile)         ├─ courses/ (departments, courses, teachers)
+   ├─ skills/          ├─ resources/               ├─ skill-requests/ (requests, volunteers)
+   ├─ sessions/        ├─ chat/                    ├─ notifications/
+   ├─ ai/ (ai.indexing, ai.service, ai.tools, ai.schemas, ai.routes)
    └─ admin/ (dashboard, verifications, users)
 ```
 
@@ -79,10 +80,10 @@ Each module owns its model(s), validation schemas, service (rules from `06-busin
 
 | Adapter | Interface | Implementations |
 |---|---|---|
-| `storage` | `put(file, visibility) → key`, `getSignedUrl(key, ttl)`, `delete(key)` | Cloudinary / S3 / R2 |
-| `mailer` | `send(to, template, data)` | Resend / SendGrid / Brevo |
-| `llm` | `complete(messages, opts) → text/JSON` | Gemini (default), OpenAI |
-| `embeddings` | `embed(texts[]) → number[][]` | Gemini (default) |
+| `storage` | `putFile(buffer, name, type) → key`, `openFile(key)`, `deleteFile(key)` | MongoDB GridFS |
+| `mailer` | `sendMail({ to, subject, text })` | Resend (console log in dev if `RESEND_API_KEY` omitted) |
+| `llm` | `generateValidated(system, user, schema)` | Gemini (`GEMINI_CHAT_MODEL`) |
+| `embeddings` | `embedTexts(texts, kind) → number[][]` | Gemini (`GEMINI_EMBEDDING_MODEL`, `EMBEDDING_DIM`) |
 
 Malware scanning is not an adapter in MVP: use MIME + magic-byte + size checks (`13` NFR-09).
 
@@ -123,20 +124,20 @@ Rules: server state only through TanStack Query; no raw `fetch` in components; r
 | Prompt injection | note text is data, never instructions | — |
 | Secrets | env only | — |
 
-## 10. Environment variables *(names proposed)*
+## 10. Environment variables *(implemented)*
 
 ```
 # server
-NODE_ENV, PORT, CLIENT_ORIGIN, MONGODB_URI
-JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ACCESS_TOKEN_TTL, REFRESH_TOKEN_TTL, BCRYPT_ROUNDS
-STORAGE_PROVIDER, STORAGE_BUCKET, STORAGE_KEY, STORAGE_SECRET
-EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM
-LLM_PROVIDER, LLM_MODEL, GEMINI_API_KEY, OPENAI_API_KEY
-EMBEDDING_MODEL, EMBEDDING_DIM
+NODE_ENV, PORT, MONGODB_URI, CLIENT_URL
+JWT_SECRET, JWT_EXPIRES_IN, JWT_REFRESH_SECRET, JWT_REFRESH_EXPIRES_IN
+OTP_EXPIRES_MINUTES, EMAIL_FROM, RESEND_API_KEY
+GEMINI_API_KEY, GEMINI_CHAT_MODEL, GEMINI_EMBEDDING_MODEL, EMBEDDING_DIM
+ATLAS_VECTOR_INDEX, AI_MIN_SCORE
 ALLOWED_EMAIL_DOMAINS, MAX_UPLOAD_MB
-ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD
+STORAGE_PROVIDER, STORAGE_BUCKET_NAME
+SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
 # client
-VITE_API_BASE_URL, VITE_WS_URL
+VITE_API_BASE_URL
 ```
 Commit `.env.example` with names only.
 

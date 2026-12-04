@@ -10,10 +10,10 @@
 | BR-A02 | Student registration requires name, university email, institutional ID, password, department, semester. | FR-01 |
 | BR-A03 | Faculty registration requires name, university email, password, department; profile adds expertise and achievements. | FR-02 |
 | BR-A04 | Email ownership is proven by a one-time code sent to the university email. Codes are stored **hashed**, expire, and have an attempt limit. Email must match `ALLOWED_EMAIL_DOMAINS` (DEC-08). | UC-01 |
-| BR-A05 | After OTP, `verification_status = email_verified`; an `institutional_id` verification stays `pending` until an admin approves/rejects. Applies to **students and faculty** (DEC-07). | UC-01 |
+| BR-A05 | After OTP, `is_email_verified = true` while `verification_status` stays `pending` until an admin approves/rejects. Applies to **students and faculty** (DEC-07). | UC-01 |
 | BR-A06 | Accounts with `verification_status != verified` are limited per DEC-22. | UC-02 |
 | BR-A07 | Admins log in only via the **separate admin panel**. Admin accounts come from the seed script. | FR-05, DEC-16 |
-| BR-A08 | `suspended` / `blocked` accounts **cannot log in**; the response shows `status_reason`. | FR-06 |
+| BR-A08 | `suspended` / `blocked` accounts **cannot log in** (or call protected routes); the response shows `restriction_reason`. | FR-06 |
 | BR-A09 | Changing a password requires the current password. | FR-07 |
 | BR-A10 | Passwords are bcrypt-hashed; never stored or logged in plain text. | NFR-05 |
 | BR-A11 | Admin sessions expire after inactivity. | NFR-08 |
@@ -38,10 +38,10 @@
 | BR-S01 | Skill requests are **public** only in MVP; they appear on the "Open requests" page. | DEC-19 |
 | BR-S03 | A request may receive **multiple volunteers**; the **learner** views their public profiles and selects **exactly one** mentor. | UC-09 |
 | BR-S04 | A user cannot volunteer on their own request; one volunteer record per user per request. Faculty cannot volunteer or request (MVP). | derived |
-| BR-S05 | A session is proposed with date/time, mode (`online`/`in_person`), and a pasted meeting link (online) or location (in person). | FR-24, DEC-06 |
+| BR-S05 | A session is created directly as `scheduled` by either participant with date/time, mode (`online`/`in_person`), and a pasted meeting link (online) or location (in person). | FR-24, DEC-06 |
 | BR-S07 | In-person sessions show safe-meeting guidance in the UI. | Proposal 4F |
 | BR-S08 | Chat is between learner and selected mentor only; opens when the mentor is selected. Private to participants. | FR-25, NFR-10 |
-| BR-S09 | Either participant can mark a **confirmed** session `completed`. **Only the learner** can review, **only after** `completed`, once per session. | DEC-23, DEC-01 |
+| BR-S09 | Either participant can mark a **scheduled** session `completed`. **Only the learner** can review, **only after** `completed`, once per session. | DEC-23, DEC-01 |
 | BR-S10 | Mentor rating shown on profile = average and count of their `session_review` ratings (computed, no stored score). | DEC-11 |
 
 ## 5. AI assistant (BR-AI)
@@ -80,24 +80,25 @@ active/suspended ──block──▶ blocked ──reinstate──▶ active
 ```
 `suspended` and `blocked` cannot log in; both require a reason.
 
-### 8.3 `verification_status`
+### 8.3 `verification_status` (`is_email_verified` flag + admin ID status)
 ```
-unverified ──OTP ok──▶ email_verified ──admin approves ID──▶ verified
-email_verified ──admin rejects ID (reason)──▶ rejected
+is_email_verified: false ──OTP ok──▶ true (verification_status: pending)
+pending ──admin approves ID──▶ verified
+pending ──admin rejects ID (verification_reject_reason)──▶ rejected
 ```
 
 ### 8.4 Skill request `status`
 ```
-open ──learner selects mentor──▶ mentor_selected ──session confirmed──▶ scheduled ──session completed──▶ completed
-open / mentor_selected / scheduled ──learner cancels──▶ cancelled
+open ──learner selects mentor──▶ mentor_selected ──session completed──▶ completed
+open / mentor_selected ──learner cancels──▶ cancelled
 ```
 
 ### 8.5 Volunteer `status`
-`pending → selected | not_selected | withdrawn` (on selection, the chosen one becomes `selected`, others `not_selected`).
+`pending → selected | declined | withdrawn` (on selection, the chosen one becomes `selected`, others `declined`).
 
 ### 8.6 Session `status`
 ```
-proposed ──other party confirms──▶ confirmed ──either participant completes──▶ completed
-proposed / confirmed ──cancel──▶ cancelled
+scheduled ──either participant completes──▶ completed
+scheduled ──cancel──▶ cancelled
 ```
-Confirm must be by the party who did **not** propose. Rescheduling resets a confirmed session to `proposed`.
+Either participant can create, edit, complete, or cancel a `scheduled` session (cancelling leaves the request `mentor_selected` so a new session can be arranged).

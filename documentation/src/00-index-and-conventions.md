@@ -110,13 +110,13 @@ All decisions below are **proposed defaults for the lean MVP**. Edit the Decisio
 | DEC-06 | Meet link | **User pastes** a meeting link (allowed by SRS §3.7). Google Calendar generation = stretch. |
 | DEC-07 | Faculty verification | Same as students: email OTP + admin approval queue. |
 | DEC-08 | Email domains | Enforced via `ALLOWED_EMAIL_DOMAINS` env list. **Team must supply the real university domain(s).** |
-| DEC-09 | Resource metadata | `course_id` (gives department + semester), `course_faculty_id` (teacher, optional), `section` (optional). |
+| DEC-09 | Resource metadata | `course_id` (gives department + semester), `faculty_id` (verified faculty teacher linked to course, optional), `section` (optional). |
 | DEC-10 | Video / RAG over video | Videos are **CUT**. |
 | DEC-11 | Reputation / badges | **CUT.** Mentor profile shows average session rating + count (computed). |
 | DEC-12 | Leaderboard | **CUT.** |
 | DEC-13 | Repo / language | TypeScript for client + server; monorepo. |
 | DEC-14 | WebSocket | Socket.IO. |
-| DEC-15 | LLM / embeddings | Gemini API (LLM + embeddings) behind adapters; OpenAI swappable via env. |
+| DEC-15 | LLM / embeddings | Gemini API (`gemini-3.5-flash` chat + `gemini-embedding-001` at `EMBEDDING_DIM=768`) via plain HTTP (`lib/geminiHttp.ts`, `lib/llm.ts`, `lib/embeddings.ts`). |
 | DEC-16 | Admin accounts | Created by a seed script only. |
 | DEC-17 | FR-34 cross-ref | Moot (FR-34 is CUT). |
 | DEC-18 | Teacher AI tools | **CUT.** |
@@ -124,9 +124,9 @@ All decisions below are **proposed defaults for the lean MVP**. Edit the Decisio
 | DEC-20 | Session reminders | **CUT.** |
 | DEC-21 | Account deletion | **Deferred.** NFR-19 is a documented gap for this semester. |
 | DEC-22 | Pending accounts | Can log in; may only see verification-status page, edit profile, change password. Everything else returns `NOT_VERIFIED`. |
-| DEC-23 | Session completion | Either participant may mark a **confirmed** session `completed`. Only the learner may review. |
+| DEC-23 | Session completion | Either participant may mark a **scheduled** session `completed` (no separate propose/confirm step). Only the learner may review. |
 | DEC-24 | Research-interest consent | Moot (feature CUT). |
-| DEC-25 | Teacher without account `[ADD]` | `course_faculty` stores `teacher_name` (required) and optional `faculty_id`, so admins can add teachers who never registered. **Needs approval.** |
+| DEC-25 | Teachers as faculty users | `CourseFaculty` links verified `faculty` users (`course_id`, `faculty_id`); `teacher_name` is not used in MVP. |
 
 ---
 
@@ -136,3 +136,4 @@ All decisions below are **proposed defaults for the lean MVP**. Edit the Decisio
 |---|---|---|
 | 2026-11-29 | all | v0.1 initial doc set |
 | 2026-12-02 | all | v0.2 scope cut to minimum deliverable: feed, stars, leaderboard, direct requests, faculty extras, reports, moderator, video, flashcards/viva/exam topics/note checker, reputation, view/download stats removed |
+| 2026-12-04 | `00`–`13`, `srs.md` | Synced docs with implemented MVP backend (env vars, `User` fields, GridFS storage, faculty-user teachers, AI/RAG setup, direct-scheduled sessions, `declined` volunteers, pair conversations) |

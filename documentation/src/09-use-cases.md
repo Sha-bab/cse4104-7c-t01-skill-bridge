@@ -52,11 +52,11 @@
 ### UC-09 Volunteer and Select Mentor
 - **Actor:** Student (volunteer, learner) · **FRs:** G09, G10 · **Rules:** BR-S03, S04
 - **Flow:** (1) Volunteers on an open request. (2) Learner views volunteer profiles. (3) Learner selects one.
-- **System:** Notifies learner of each volunteer; on selection notifies the mentor, marks others `not_selected`, opens a conversation.
+- **System:** Notifies learner of each volunteer; on selection notifies the mentor, marks others `declined`, opens a conversation.
 
 ### UC-10 Arrange and Complete Session
 - **Actor:** Learner / Mentor · **FRs:** FR-24, 25, 26 · **Rules:** BR-S05–S09
-- **Flow:** (1) Chat to agree. (2) One proposes mode, time, pasted link or location. (3) Other confirms. (4) Either marks complete. (5) Learner reviews mentor.
+- **Flow:** (1) Chat to agree. (2) Either participant schedules mode, time, pasted link or location (`scheduled`). (3) Either marks complete. (4) Learner reviews mentor.
 - **System:** Stores session, notifies the other party on each change; shows safe-meeting tip for in-person.
 
 ### UC-11 Ask AI About a Note
@@ -90,7 +90,7 @@
 ### UC-33 Manage Users
 - **Actor:** Admin · **FRs:** FR-48
 - **Flow:** Searches/filters users → suspends, blocks or reinstates with a reason.
-- **System:** Updates `account_status` + `status_reason`; notifies the user.
+- **System:** Updates `account_status` + `restriction_reason`; notifies the user.
 
 ### UC-34 / UC-35 AI core (system)
 - **UC-34** Extract text and index material (RAG). **UC-35** Generate AI response (RAG + LLM). Every AI use case «include»s both. External system: AI Service (LLM + embeddings).
