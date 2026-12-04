@@ -1,7 +1,9 @@
 import { Types } from 'mongoose'
-import { FacultyProfile, Profile, SessionReview, User, UserSkill } from '../../models'
+import { FacultyProfile, Notification, Profile, Resource, Session, SessionReview, SkillRequest, User, UserSkill } from '../../models'
+import { deleteFile, openFile, putFile } from '../../lib/storage'
+import { assertImageSignature, safeFileName } from '../../middleware/upload'
 import { publicUser } from '../auth/auth.service'
-import { notFound, unauthenticated } from '../../utils/errors'
+import { badRequest, notFound, unauthenticated } from '../../utils/errors'
 
 const DEPT_FIELDS = 'department_name department_code'
 
@@ -80,5 +82,90 @@ export async function getPublicProfile(id: string) {
     achievements: p?.achievements,
     skills,
     mentor_rating,
+  }
+}
+
+function extractAvatarKey(url?: string): string | null {
+  const match = url?.match(/[?&]v=([a-f0-9]{24})/i)
+  return match ? match[1] : null
+}
+
+export async function updateAvatar(userId: string, role: string, file: Express.Multer.File | undefined) {
+  if (!file) throw badRequest('An image file is required (field name: file).')
+  const mime = assertImageSignature(file.buffer)
+  const key = await putFile(file.buffer, safeFileName(file.originalname), mime)
+  const url = `/api/v1/users/${userId}/avatar?v=${key}`
+
+  const Model = role === 'faculty' ? FacultyProfile : Profile
+  const existing = await Model.findOne({ user_id: userId }).select('profile_picture')
+  const oldKey = extractAvatarKey(existing?.profile_picture)
+
+  await Model.updateOne({ user_id: userId }, { $set: { profile_picture: url } })
+  if (oldKey && oldKey !== key) {
+    deleteFile(oldKey).catch(() => {})
+  }
+  return { profile_picture: url }
+}
+
+export async function getAvatar(id: string) {
+  if (!Types.ObjectId.isValid(id)) throw notFound('Avatar not found.')
+  const user = await User.findById(id).select('role')
+  if (!user) throw notFound('Avatar not found.')
+  const p =
+    user.role === 'faculty'
+      ? await FacultyProfile.findOne({ user_id: user._id }).select('profile_picture').lean()
+      : await Profile.findOne({ user_id: user._id }).select('profile_picture').lean()
+  const key = extractAvatarKey(p?.profile_picture)
+  if (!key) throw notFound('Avatar not found.')
+  return { stream: openFile(key) }
+}
+
+export async function getMyDashboard(userId: string, role: string) {
+  const [totalNotes, approvedNotes, pendingNotes, rejectedNotes, recentNotes, unreadCount, recentNotifs] =
+    await Promise.all([
+      Resource.countDocuments({ uploader_id: userId }),
+      Resource.countDocuments({ uploader_id: userId, approval_status: 'approved' }),
+      Resource.countDocuments({ uploader_id: userId, approval_status: 'pending' }),
+      Resource.countDocuments({ uploader_id: userId, approval_status: 'rejected' }),
+      Resource.find({ uploader_id: userId })
+        .sort({ created_at: -1 })
+        .limit(5)
+        .select('title approval_status rejection_reason index_status created_at'),
+      Notification.countDocuments({ recipient_id: userId, is_read: false }),
+      Notification.find({ recipient_id: userId }).sort({ created_at: -1 }).limit(5),
+    ])
+
+  let skill_requests = undefined
+  let upcoming_sessions = undefined
+  if (role === 'student') {
+    const [openReqs, activeReqs, completedReqs, recentReqs, sessions] = await Promise.all([
+      SkillRequest.countDocuments({ learner_id: userId, status: 'open' }),
+      SkillRequest.countDocuments({ learner_id: userId, status: 'mentor_selected' }),
+      SkillRequest.countDocuments({ learner_id: userId, status: 'completed' }),
+      SkillRequest.find({ learner_id: userId })
+        .sort({ created_at: -1 })
+        .limit(5)
+        .populate('skill_id', 'skill_name')
+        .select('skill_id topic_description status created_at'),
+      Session.find({ $or: [{ learner_id: userId }, { mentor_id: userId }], status: 'scheduled' })
+        .sort({ scheduled_at: 1 })
+        .limit(5)
+        .populate('learner_id', 'name')
+        .populate('mentor_id', 'name'),
+    ])
+    skill_requests = { open: openReqs, mentor_selected: activeReqs, completed: completedReqs, recent: recentReqs }
+    upcoming_sessions = sessions
+  }
+
+  return {
+    resources: {
+      total: totalNotes,
+      approved: approvedNotes,
+      pending: pendingNotes,
+      rejected: rejectedNotes,
+      recent: recentNotes,
+    },
+    ...(skill_requests ? { skill_requests, upcoming_sessions } : {}),
+    notifications: { unread_count: unreadCount, recent: recentNotifs },
   }
 }
