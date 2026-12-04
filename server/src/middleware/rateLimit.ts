@@ -11,3 +11,11 @@ const base = {
 export const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, ...base })
 export const otpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, ...base })
 export const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, ...base })
+
+// AI calls cost money: limit per signed-in user (use after authenticate)
+export const aiLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  keyGenerator: (req: any) => req.auth?.id ?? 'anonymous',
+  ...base,
+})

@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "seed": "ts-node-dev --transpile-only src/seed/seed.ts",
-    "sync-indexes": "ts-node-dev --transpile-only src/seed/syncIndexes.ts"
+    "sync-indexes": "ts-node-dev --transpile-only src/seed/syncIndexes.ts",
+    "ai:check": "ts-node-dev --transpile-only src/seed/checkGemini.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -22,6 +22,8 @@ import {
   listPending,
   listReviews,
   rejectResource,
+  reindexAll,
+  reindexResource,
   upsertReview,
 } from './resources.service'
 
@@ -106,6 +108,12 @@ adminResourcesRouter.post(
   '/:id/reject',
   validate({ body: rejectResourceSchema }),
   asyncHandler(async (req, res) => ok(res, await rejectResource(req.auth!.id, req.params.id, req.body.reason))),
+)
+
+adminResourcesRouter.post('/reindex-all', asyncHandler(async (_req, res) => ok(res, await reindexAll())))
+adminResourcesRouter.post(
+  '/:id/reindex',
+  asyncHandler(async (req, res) => ok(res, await reindexResource(req.params.id))),
 )
 
 export default router

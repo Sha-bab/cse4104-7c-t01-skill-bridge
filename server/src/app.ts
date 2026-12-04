@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser'
 import { env } from './config/env'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import adminRouter from './modules/admin/admin.routes'
+import aiRouter from './modules/ai/ai.routes'
 import authRouter from './modules/auth/auth.routes'
 import coursesRouter, { departmentsRouter } from './modules/courses/courses.routes'
 import notificationsRouter from './modules/notifications/notifications.routes'
@@ -33,7 +34,8 @@ app.use('/api/v1/users/me/skills', mySkillsRouter) // must come before /users
 app.use('/api/v1/users', usersRouter)
 app.use('/api/v1/resources', resourcesRouter)
 app.use('/api/v1/notifications', notificationsRouter)
-// Next modules: ai, skill-requests, sessions, chat
+app.use('/api/v1/ai', aiRouter)
+// Next modules: skill-requests, sessions, chat
 
 app.use(notFoundHandler)
 app.use(errorHandler)

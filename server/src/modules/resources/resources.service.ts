@@ -6,6 +6,7 @@ import { badRequest, forbidden, invalidState, notFound } from '../../utils/error
 import { assertId } from '../../utils/ids'
 import { getPagination } from '../../utils/pagination'
 import { escapeRegex } from '../../utils/search'
+import { indexResource } from '../ai/ai.indexing'
 import { notify } from '../notifications/notifications.service'
 
 const POPULATE = [
@@ -190,8 +191,9 @@ export async function approveResource(adminId: string, id: string) {
   r.rejection_reason = undefined
   r.reviewed_by = adminId as any
   r.reviewed_at = new Date()
+  r.index_status = 'pending'
   await r.save()
-  // AI step: start indexing for RAG here (BR-R02 / UC-06)
+  indexResource(String(r._id)).catch(console.error) // background: extract -> chunk -> embed (BR-R02, UC-06)
   await notify({
     recipient_id: r.uploader_id,
     sender_id: adminId,
@@ -219,4 +221,24 @@ export async function rejectResource(adminId: string, id: string, reason: string
     message: `Your note "${r.title}" was rejected: ${reason}`,
   })
   return r
+}
+
+// Re-run indexing for one approved note (e.g. after fixing the Gemini key)
+export async function reindexResource(id: string) {
+  assertId(id, 'Note')
+  const r = await Resource.findById(id)
+  if (!r) throw notFound('Note not found.')
+  if (r.approval_status !== 'approved') throw invalidState('Only approved notes can be indexed.')
+  await Resource.updateOne({ _id: r._id }, { index_status: 'pending', $unset: { index_error: 1 } })
+  indexResource(String(r._id)).catch(console.error)
+  return { message: 'Indexing started.' }
+}
+
+// Re-run indexing for every approved note that is not indexed yet (one at a time, in the background)
+export async function reindexAll() {
+  const ids = await Resource.find({ approval_status: 'approved', index_status: { $in: ['not_indexed', 'failed'] } }).distinct('_id')
+  ;(async () => {
+    for (const id of ids) await indexResource(String(id))
+  })().catch(console.error)
+  return { message: `Indexing started for ${ids.length} note(s).` }
 }
