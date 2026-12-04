@@ -1,12 +1,11 @@
 import http from 'http'
-import mongoose from 'mongoose'
 import app from './app'
 import { env } from './config/env'
+import { connectDB } from './config/db'
 import { initSockets } from './sockets'
 
 async function main() {
-  await mongoose.connect(env.MONGODB_URI)
-  console.log('MongoDB connected')
+  await connectDB()
 
   const server = http.createServer(app)
   initSockets(server)

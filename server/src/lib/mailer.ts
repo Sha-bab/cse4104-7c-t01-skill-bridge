@@ -7,6 +7,8 @@ export async function sendMail(opts: { to: string; subject: string; text: string
     console.log(`\n[DEV EMAIL] to: ${opts.to}\nsubject: ${opts.subject}\n${opts.text}\n`)
     return
   }
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
@@ -14,7 +16,7 @@ export async function sendMail(opts: { to: string; subject: string; text: string
       from: env.EMAIL_FROM,
       to: opts.to,
       subject: opts.subject,
-      html: `<p>${opts.text}</p>`,
+      html: `<p>${escapeHtml(opts.text)}</p>`,
     }),
   })
   if (!res.ok) throw new AppError(502, 'EMAIL_FAILED', 'Could not send email. Try again later.')

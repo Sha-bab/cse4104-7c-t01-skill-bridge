@@ -18,8 +18,8 @@ const schema = z.object({
   RESEND_API_KEY: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
-  GEMINI_CHAT_MODEL: z.string().default("gemini-3.5-flash"),
-  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  GEMINI_CHAT_MODEL: z.string().default("gemini-2.5-flash"),
+  GEMINI_EMBEDDING_MODEL: z.string().default("text-embedding-004"),
   EMBEDDING_DIM: z.coerce.number().default(768), // must equal numDimensions of the Atlas vector index
   ATLAS_VECTOR_INDEX: z.string().default("note_chunks_vector_index"),
   AI_MIN_SCORE: z.coerce.number().default(0.65), // minimum vector score to count as "found in the notes" (tune it)

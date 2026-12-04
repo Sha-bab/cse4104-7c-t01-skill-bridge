@@ -1,6 +1,7 @@
 import { Skill, UserSkill } from '../../models'
 import { badRequest } from '../../utils/errors'
 import { escapeRegex } from '../../utils/search'
+import mongoose from 'mongoose'
 
 export const listSkills = (q?: string) =>
   Skill.find(q ? { skill_name: new RegExp(escapeRegex(q), 'i') } : {})
@@ -37,7 +38,19 @@ export async function setMySkills(
   const ids = [...new Set(items.map((i) => i.skill_id))]
   if ((await Skill.countDocuments({ _id: { $in: ids } })) !== ids.length) throw badRequest('Unknown skill in the list.')
 
-  await UserSkill.deleteMany({ user_id: userId })
-  if (items.length > 0) await UserSkill.insertMany(items.map((i) => ({ ...i, user_id: userId })))
+  const session = await mongoose.startSession()
+  try {
+    session.startTransaction()
+    await UserSkill.deleteMany({ user_id: userId }, { session })
+    if (items.length > 0) {
+      await UserSkill.insertMany(items.map((i) => ({ ...i, user_id: userId })), { session })
+    }
+    await session.commitTransaction()
+  } catch (err) {
+    await session.abortTransaction()
+    throw err
+  } finally {
+    session.endSession()
+  }
   return getMySkills(userId)
 }

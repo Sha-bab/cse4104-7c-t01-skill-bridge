@@ -1,6 +1,7 @@
 import { NoteChunk, Resource } from '../../models'
 import { embedTexts } from '../../lib/embeddings'
 import { openFile } from '../../lib/storage'
+import mongoose from 'mongoose'
 
 // pdf-parse's index file runs a debug routine in some setups, so load the library file directly.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -56,19 +57,30 @@ export async function indexResource(resourceId: string): Promise<void> {
     if (pieces.length === 0) throw new Error('No readable text found (scanned PDFs are not supported).')
     const vectors = await embedTexts(pieces, 'document')
 
-    await NoteChunk.deleteMany({ visibility: 'public_approved', resource_id: r._id })
-    await NoteChunk.insertMany(
-      pieces.map((content, i) => ({
-        owner_id: r.uploader_id,
-        resource_id: r._id,
-        visibility: 'public_approved',
-        source_title: r.title,
-        chunk_index: i,
-        content,
-        embedding: vectors[i],
-      })),
-    )
-    await Resource.updateOne({ _id: r._id }, { index_status: 'indexed' })
+    const tx = await mongoose.startSession()
+    try {
+      tx.startTransaction()
+      await NoteChunk.deleteMany({ visibility: 'public_approved', resource_id: r._id }, { session: tx })
+      await NoteChunk.insertMany(
+        pieces.map((content, i) => ({
+          owner_id: r.uploader_id,
+          resource_id: r._id,
+          visibility: 'public_approved',
+          source_title: r.title,
+          chunk_index: i,
+          content,
+          embedding: vectors[i],
+        })),
+        { session: tx },
+      )
+      await Resource.updateOne({ _id: r._id }, { index_status: 'indexed' }, { session: tx })
+      await tx.commitTransaction()
+    } catch (txErr) {
+      await tx.abortTransaction()
+      throw txErr
+    } finally {
+      tx.endSession()
+    }
   } catch (err: any) {
     console.error(`[ai] indexing failed for resource ${resourceId}:`, err?.message ?? err)
     await Resource.updateOne(

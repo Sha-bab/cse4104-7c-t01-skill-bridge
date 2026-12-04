@@ -60,6 +60,7 @@ export async function createSession(
   const isMentor = !!r.selected_mentor_id && String(r.selected_mentor_id) === userId
   if (!isLearner && !isMentor) throw notFound('Request not found.')
   if (r.status !== 'mentor_selected') throw invalidState('A session can only be arranged after a mentor is selected.')
+  if (!r.selected_mentor_id) throw invalidState('A session can only be arranged after a mentor is selected.')
   if (await Session.exists({ request_id: r._id, status: 'scheduled' })) {
     throw duplicate('This request already has a scheduled session. Edit or cancel it first.')
   }

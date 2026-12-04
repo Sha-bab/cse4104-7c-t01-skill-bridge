@@ -1,7 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ZodError } from "zod";
 import { AppError } from "../utils/errors";
-import { AppError as LegacyAppError } from "../utils/AppError";
 import { env } from "../config/env";
 
 export function notFoundHandler(_req: Request, res: Response) {
@@ -13,14 +12,6 @@ export function errorHandler(err: any, _req: Request, res: Response, _next: Next
     return res.status(err.status).json({
       success: false,
       error: { code: err.code, message: err.message, details: err.details },
-    });
-  }
-  if (err instanceof LegacyAppError) {
-    return res.status(err.statusCode).json({
-      success: false,
-      message: err.message,
-      error: { code: "APP_ERROR", message: err.message, details: err.details },
-      ...(err.details !== undefined ? { details: err.details } : {}),
     });
   }
   if (err instanceof ZodError) {

@@ -19,7 +19,7 @@ export function initSockets(server: http.Server) {
       const p = verifyAccessToken(token)
       const user = await User.findById(p.sub).select('role account_status')
       const blocked = ['suspended', 'blocked', 'deleted']
-      if (!user || p.aud !== 'app' || user.role !== 'student' || blocked.includes(user.account_status)) {
+      if (!user || p.aud !== 'app' || (user.role !== 'student' && user.role !== 'faculty') || blocked.includes(user.account_status)) {
         throw new Error('not allowed')
       }
       socket.data.userId = user.id
