@@ -7,6 +7,7 @@ export const NOTIFICATION_RELATED_TYPES = [
   'research_interest',
   'feed_post',
   'moderation',
+  'conversation',
   'system',
 ] as const
 export type NotificationRelatedType =

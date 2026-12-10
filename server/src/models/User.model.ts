@@ -25,12 +25,13 @@ export interface IUser {
   verification_status: VerificationStatus
   account_status: AccountStatus
   restriction_reason?: string
+  verification_reject_reason?: string
   refresh_token_hash?: string
   created_at: Date
   updated_at: Date
 }
 
-export interface IUserDocument extends IUser, Document {}
+export interface IUserDocument extends IUser, Document { }
 
 const userSchema = new Schema<IUserDocument>(
   {
@@ -88,6 +89,11 @@ const userSchema = new Schema<IUserDocument>(
       type: String,
       trim: true,
       maxlength: [500, 'Restriction reason cannot exceed 500 characters'],
+    },
+    verification_reject_reason: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Reason cannot exceed 500 characters'],
     },
     refresh_token_hash: {
       type: String,

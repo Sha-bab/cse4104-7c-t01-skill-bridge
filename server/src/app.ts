@@ -1,78 +1,47 @@
-import cors from 'cors'
 import express from 'express'
-import rateLimit from 'express-rate-limit'
+import cors from 'cors'
 import helmet from 'helmet'
-import { getDatabaseStatus } from './config/db'
+import cookieParser from 'cookie-parser'
 import { env } from './config/env'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
-import academicRoutes from './routes/academic.routes'
-import adminRoutes from './routes/admin.routes'
-import aiRoutes from './routes/ai.routes'
-import authRoutes from './routes/auth.routes'
-import facultyRoutes from './routes/faculty.routes'
-import feedRoutes from './routes/feed.routes'
-import messagingRoutes from './routes/messaging.routes'
-import moderationRoutes from './routes/moderation.routes'
-import notificationRoutes from './routes/notification.routes'
-import profileRoutes from './routes/profile.routes'
-import resourceRoutes from './routes/resource.routes'
-import skillExchangeRoutes from './routes/skillExchange.routes'
-import starRoutes from './routes/star.routes'
+import adminRouter from './modules/admin/admin.routes'
+import aiRouter from './modules/ai/ai.routes'
+import authRouter from './modules/auth/auth.routes'
+import chatRouter from './modules/chat/chat.routes'
+import coursesRouter, { departmentsRouter } from './modules/courses/courses.routes'
+import notificationsRouter from './modules/notifications/notifications.routes'
+import resourcesRouter from './modules/resources/resources.routes'
+import sessionsRouter from './modules/sessions/sessions.routes'
+import skillRequestsRouter from './modules/skill-requests/skill-requests.routes'
+import skillsRouter, { mySkillsRouter } from './modules/skills/skills.routes'
+import usersRouter from './modules/users/users.routes'
 
 const app = express()
 
-// Security headers & CORS
+app.set('trust proxy', 1) // needed behind Render/Railway so rate limits see the real IP
 app.use(helmet())
-app.use(
-  cors({
-    origin: env.CLIENT_URL,
-    credentials: true,
-  }),
-)
-
-// Body parsers with explicit payload limits
+app.use(cors({ origin: env.CLIENT_URL, credentials: true }))
 app.use(express.json({ limit: '1mb' }))
-app.use(express.urlencoded({ extended: true, limit: '1mb' }))
+app.use(cookieParser())
 
-// General API rate limiter
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: {
-    success: false,
-    message: 'Too many requests, please try again later.',
-  },
-})
-app.use('/api', apiLimiter)
-
-// Health check endpoint
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({
-    success: true,
-    status: 'ok',
-    database: getDatabaseStatus(),
-    timestamp: new Date().toISOString(),
-  })
+app.get('/api/v1/health', (_req, res) => {
+  res.json({ success: true, data: { status: 'ok' } })
 })
 
-// Feature routers
-app.use('/api/auth', authRoutes)
-app.use('/api/profiles', profileRoutes)
-app.use('/api/academics', academicRoutes)
-app.use('/api/admin', adminRoutes)
-app.use('/api/resources', resourceRoutes)
-app.use('/api/stars', starRoutes)
-app.use('/api/skill-exchange', skillExchangeRoutes)
-app.use('/api/messages', messagingRoutes)
-app.use('/api/ai', aiRoutes)
-app.use('/api/feed', feedRoutes)
-app.use('/api/faculty', facultyRoutes)
-app.use('/api/notifications', notificationRoutes)
-app.use('/api/moderation', moderationRoutes)
+app.use('/api/v1/auth', authRouter)
+app.use('/api/v1/admin', adminRouter)
+app.use('/api/v1/departments', departmentsRouter)
+app.use('/api/v1/courses', coursesRouter)
+app.use('/api/v1/skills', skillsRouter)
+app.use('/api/v1/users/me/skills', mySkillsRouter) // must come before /users
+app.use('/api/v1/users', usersRouter)
+app.use('/api/v1/resources', resourcesRouter)
+app.use('/api/v1/notifications', notificationsRouter)
+app.use('/api/v1/ai', aiRouter)
+app.use('/api/v1/skill-requests', skillRequestsRouter)
+app.use('/api/v1/sessions', sessionsRouter)
+app.use('/api/v1/conversations', chatRouter)
 
-// 404 & global error handling
 app.use(notFoundHandler)
 app.use(errorHandler)
 
