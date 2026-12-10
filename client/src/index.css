@@ -1,3 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@layer base { body { @apply bg-blush-page text-ink text-sm; } h1 { @apply text-2xl font-semibold; } }
+@layer components {
+  .btn { @apply rounded-btn bg-bridge-deep px-5 py-2.5 font-semibold text-white hover:bg-bridge-darkest disabled:opacity-60 focus-visible:ring-4 ring-bridge/35; }
+  .btn-outline { @apply rounded-btn border border-bridge px-4 py-2 font-semibold text-bridge-deep hover:bg-bridge-mist; }
+  .input { @apply mt-1 block w-full rounded-btn border border-blush-border bg-blush-page px-3 py-2.5 focus:bg-white focus:outline-none focus:ring-4 focus:ring-bridge/35; }
+  .card { @apply rounded-card border border-blush-border bg-white p-6; }
+  .error { @apply rounded-card bg-danger-mist p-3 text-danger; }
+}
