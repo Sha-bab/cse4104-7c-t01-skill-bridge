@@ -1,19 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Verifications from './pages/Verifications';
-
-function Home() {
-  const { user } = useAuth();
-  const status = user?.verification_status;
-  return (
-    <div className="card">
-      <h1>Hello, {user?.name}</h1>
-      <p>{status === 'verified' ? 'Your account is verified.' : status === 'rejected' ? 'Your ID check was rejected.' : 'Your ID check is pending.'}</p>
-    </div>
-  );
-}
+import Register from './pages/Register';
+import VerifyEmail from './pages/VerifyEmail';
+import Status from './pages/Status';
+import Notes from './pages/Notes';
+import NoteDetail from './pages/NoteDetail';
+import Upload from './pages/Upload';
+import MyNotes from './pages/MyNotes';
+import NoteApprovals from './pages/NoteApprovals';
 
 export default function App() {
   return (
@@ -21,9 +18,16 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/admin/login" element={<Login admin />} />
-          <Route element={<Layout />}><Route path="/" element={<Home />} /></Route>
-          <Route element={<Layout admin />}><Route path="/admin" element={<Verifications />} /></Route>
+          <Route element={<Layout />}><Route path="/" element={<Status />} />
+            <Route path="/notes" element={<Notes />} />
+            <Route path="/notes/upload" element={<Upload />} />
+            <Route path="/notes/:id" element={<NoteDetail />} />
+            <Route path="/my-notes" element={<MyNotes />} /></Route>
+          <Route element={<Layout admin />}><Route path="/admin" element={<Verifications />} />
+            <Route path="/admin/notes" element={<NoteApprovals />} /></Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

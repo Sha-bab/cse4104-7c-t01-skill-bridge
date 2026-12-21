@@ -41,3 +41,12 @@ export const errorText = (e: unknown) => {
   if (!err) return 'Could not reach the server. Try again.';
   return err.details?.reason ? `${err.message} Reason: ${err.details.reason}` : err.message;
 };
+
+// Files stream behind the Bearer token, so plain <a href> would be unauthorised.
+export async function openPdf(path: string, name: string, download = true) {
+  const r = await api.get(path, { responseType: 'blob' });
+  const url = URL.createObjectURL(r.data);
+  if (download) Object.assign(document.createElement('a'), { href: url, download: `${name}.pdf` }).click();
+  else window.open(url, '_blank');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
