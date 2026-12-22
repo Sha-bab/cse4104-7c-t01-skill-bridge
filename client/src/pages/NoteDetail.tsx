@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, errorText, openPdf } from '../services/api';
 import { courseOf, Stars } from '../components/ui';
 
@@ -36,6 +36,7 @@ export default function NoteDetail() {
         {note.description && <p>{note.description}</p>}
         {avg && <p>Average rating {avg} from {reviews.length} review(s)</p>}
         <button className="btn" onClick={() => openPdf(`/resources/${id}/download`, note.title).catch((e) => setError(errorText(e)))}>Download PDF</button>
+        <Link className="btn-outline ml-2 inline-block" to={`/ai?resource=${id}`}>Ask AI about this note</Link>
       </div>}
       <form onSubmit={submit} className="card space-y-3">
         <h2 className="text-lg font-semibold">Rate this note</h2>

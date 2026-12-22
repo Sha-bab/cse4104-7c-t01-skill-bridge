@@ -12,3 +12,6 @@ export const Stars = ({ value }: { value: number }) => (
 export const statusOf = (r: any): string => r.approval_status ?? r.status ?? 'pending';
 export const courseOf = (r: any): string =>
   typeof r.course_id === 'object' && r.course_id ? `${r.course_id.course_code} ${r.course_id.course_name ?? ''}` : '';
+// Ids may arrive as a string or a populated object.
+export const idOf = (x: any): string | undefined => (x && typeof x === 'object' ? x._id ?? x.id : x);
+export const nameOf = (x: any, fallback = 'Student'): string => (x && typeof x === 'object' ? x.name ?? x.skill_name ?? fallback : fallback);

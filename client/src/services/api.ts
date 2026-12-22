@@ -17,10 +17,10 @@ export const setToken = (t: string | null) => { token = t; };
 // One shared refresh: the cookie rotates, so parallel calls would invalidate each other.
 let pending: Promise<Session> | null = null;
 export const refresh = () =>
-(pending ??= axios
-  .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
-  .then((r) => { token = r.data.data.access_token; return r.data.data as Session; })
-  .finally(() => { pending = null; }));
+  (pending ??= axios
+    .post(`${baseURL}/auth/refresh`, null, { withCredentials: true })
+    .then((r) => { token = r.data.data.access_token; return r.data.data as Session; })
+    .finally(() => { pending = null; }));
 
 api.interceptors.request.use((c) => {
   if (token) c.headers.Authorization = `Bearer ${token}`;

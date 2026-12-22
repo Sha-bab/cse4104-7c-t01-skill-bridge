@@ -1,7 +1,7 @@
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const student = [['/', 'Home'], ['/notes', 'Notes'], ['/notes/upload', 'Upload'], ['/my-notes', 'My notes']];
+const student = [['/', 'Home'], ['/notes', 'Notes'], ['/notes/upload', 'Upload'], ['/my-notes', 'My notes'], ['/ai', 'AI assistant'], ['/skills', 'Skill exchange']];
 const admin = [['/admin', 'Verifications'], ['/admin/notes', 'Note approvals']];
 
 export default function Layout({ admin: isAdmin = false }: { admin?: boolean }) {

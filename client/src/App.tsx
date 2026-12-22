@@ -5,6 +5,9 @@ import Login from './pages/Login';
 import Verifications from './pages/Verifications';
 import Register from './pages/Register';
 import VerifyEmail from './pages/VerifyEmail';
+import AiAssistant from './pages/AiAssistant';
+import SkillExchange from './pages/SkillExchange';
+import RequestDetail from './pages/RequestDetail';
 import Status from './pages/Status';
 import Notes from './pages/Notes';
 import NoteDetail from './pages/NoteDetail';
@@ -25,6 +28,9 @@ export default function App() {
             <Route path="/notes" element={<Notes />} />
             <Route path="/notes/upload" element={<Upload />} />
             <Route path="/notes/:id" element={<NoteDetail />} />
+            <Route path="/ai" element={<AiAssistant />} />
+            <Route path="/skills" element={<SkillExchange />} />
+            <Route path="/skills/:id" element={<RequestDetail />} />
             <Route path="/my-notes" element={<MyNotes />} /></Route>
           <Route element={<Layout admin />}><Route path="/admin" element={<Verifications />} />
             <Route path="/admin/notes" element={<NoteApprovals />} /></Route>
