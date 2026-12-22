@@ -8,6 +8,9 @@ import VerifyEmail from './pages/VerifyEmail';
 import AiAssistant from './pages/AiAssistant';
 import SkillExchange from './pages/SkillExchange';
 import RequestDetail from './pages/RequestDetail';
+import Chat from './pages/Chat';
+import Notifications from './pages/Notifications';
+import { RealtimeProvider } from './context/Realtime';
 import Status from './pages/Status';
 import Notes from './pages/Notes';
 import NoteDetail from './pages/NoteDetail';
@@ -18,6 +21,7 @@ import NoteApprovals from './pages/NoteApprovals';
 export default function App() {
   return (
     <AuthProvider>
+      <RealtimeProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -31,12 +35,15 @@ export default function App() {
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/skills" element={<SkillExchange />} />
             <Route path="/skills/:id" element={<RequestDetail />} />
+            <Route path="/chat" element={<Chat />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="/my-notes" element={<MyNotes />} /></Route>
           <Route element={<Layout admin />}><Route path="/admin" element={<Verifications />} />
             <Route path="/admin/notes" element={<NoteApprovals />} /></Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </RealtimeProvider>
     </AuthProvider>
   );
 }

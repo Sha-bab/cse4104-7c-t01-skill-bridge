@@ -12,6 +12,7 @@ const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/
 export const api = axios.create({ baseURL, withCredentials: true });
 
 let token: string | null = null; // memory only, never localStorage
+export const getToken = () => token;
 export const setToken = (t: string | null) => { token = t; };
 
 // One shared refresh: the cookie rotates, so parallel calls would invalidate each other.
