@@ -39,3 +39,7 @@ export const StarPicker = ({ value, onChange }: { value: number; onChange: (n: n
     <span className="ml-2 font-semibold">{value} / 5</span>
   </div>
 );
+export const Initials = ({ name, size = 'h-10 w-10' }: { name: string; size?: string }) => (
+  <span aria-hidden="true" className={`flex ${size} shrink-0 items-center justify-center rounded-full border-2 border-bridge bg-bridge-mist text-xs font-semibold text-bridge-deep`}>
+    {name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
+);

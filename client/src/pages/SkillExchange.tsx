@@ -1,62 +1,50 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../services/api';
-import { nameOf, StatusChip } from '../components/ui';
+import { Chip, Icon, idOf, Initials, nameOf, PageHeader, StatusChip } from '../components/ui';
 
-const tabs = [['', 'Open requests'], ['/mine', 'My requests'], ['/volunteered', 'Volunteered']] as const;
+const tabs = [['', 'Open requests'], ['/mine', 'My requests'], ['/volunteered', 'Volunteered'], ['sessions', 'Sessions']] as const;
 
 export default function SkillExchange() {
   const [tab, setTab] = useState<string>('');
+  const [q, setQ] = useState('');
   const [rows, setRows] = useState<any[] | null>(null);
-  const [skills, setSkills] = useState<any[]>([]);
-  const [show, setShow] = useState(false);
   const [error, setError] = useState('');
-
   const load = useCallback(() => {
     setRows(null);
-    api.get(`/skill-requests${tab}`, { params: { limit: 50 } }).then((r) => setRows(r.data.data)).catch((e) => setError(errorText(e)));
-  }, [tab]);
-  useEffect(load, [load]);
-  useEffect(() => { api.get('/skills').then((r) => setSkills(r.data.data)).catch(() => {}); }, []);
-
-  const create = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setError('');
-    try {
-      let skill_id = String(f.get('skill_id'));
-      const newName = String(f.get('new_skill') ?? '').trim();
-      if (newName) skill_id = (await api.post('/skills', { skill_name: newName })).data.data._id;
-      await api.post('/skill-requests', { skill_id, topic_description: String(f.get('topic_description')) });
-      setShow(false); setTab('/mine'); load();
-    } catch (err) { setError(errorText(err)); }
-  };
+    const req = tab === 'sessions' ? api.get('/sessions', { params: { limit: 50 } }) : api.get(`/skill-requests${tab}`, { params: { q: q || undefined, limit: 50 } });
+    req.then((r) => { setRows(r.data.data); setError(''); }).catch((e) => setError(errorText(e)));
+  }, [tab, q]);
+  useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between"><h1>Skill exchange</h1>
-        <button className="btn" onClick={() => setShow(!show)}>{show ? 'Close' : 'Request a skill'}</button></div>
-      {error && <p role="alert" className="error">{error}</p>}
-      {show && <form onSubmit={create} className="card space-y-3">
-        <label className="block font-semibold">Skill
-          <select name="skill_id" className="input"><option value="">Choose a skill</option>
-            {skills.map((s) => <option key={s._id} value={s._id}>{s.skill_name}</option>)}</select></label>
-        <label className="block font-semibold">Or add a new skill<input name="new_skill" className="input" /></label>
-        <label className="block font-semibold">What do you want to learn?
-          <textarea name="topic_description" className="input" rows={3} required minLength={10} /></label>
-        <button className="btn">Post request</button>
-      </form>}
-      <div role="tablist" className="flex gap-2">
-        {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={tab === k ? 'btn' : 'btn-outline'}>{label}</button>)}
+    <section className="space-y-6">
+      <PageHeader title="Skill exchange" sub="Volunteer to teach a peer, or post a request for 1-on-1 help.">
+        <Link className="btn no-underline !text-white" to="/skills/new"><Icon name="add" /> Request a skill</Link></PageHeader>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" className="flex flex-wrap gap-2">
+          {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={tab === k ? 'btn' : 'btn-outline'}>{label}</button>)}</div>
+        {tab !== 'sessions' && <input className="input !mt-0 w-64" aria-label="Search skill requests" placeholder="Search skill requests" value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
-      {rows?.length === 0 && <p className="card">Nothing here yet.</p>}
-      {rows?.map((r) => (
-        <Link key={r._id} to={`/skills/${r._id}`} className="card flex items-center justify-between gap-3 hover:shadow-md">
-          <div><b>{nameOf(r.skill_id, 'Skill')}</b><p className="text-ink-soft">{r.topic_description}</p>
-            {r.learner_id && <p className="text-ink-soft">Asked by {nameOf(r.learner_id)}</p>}</div>
-          <StatusChip status={r.status} />
-        </Link>
-      ))}
+      {error && <p role="alert" className="error">{error}</p>}
+      {rows?.length === 0 && <p className="card">{tab === 'sessions' ? 'No sessions yet.' : 'Nothing here yet.'}</p>}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {rows?.map((r) => tab === 'sessions' ? (
+          <Link key={r._id} to={`/skills/${idOf(r.request_id)}`} className="card flex flex-col gap-2 no-underline hover:shadow-md">
+            <div className="flex items-center justify-between"><Chip>{r.session_mode === 'online' ? 'Online' : 'In person'}</Chip><StatusChip status={r.status} /></div>
+            <h2 className="text-lg font-semibold !text-ink">{new Date(r.scheduled_at).toLocaleString()}</h2>
+            <p className="text-ink-soft">{nameOf(r.mentor_id, 'Mentor')} teaching {nameOf(r.learner_id, 'Learner')}</p></Link>
+        ) : (
+          <div key={r._id} className="card flex flex-col gap-3">
+            <div className="flex items-center justify-between"><Chip>Public</Chip><StatusChip status={r.status} /></div>
+            <h2 className="text-lg font-semibold">{nameOf(r.skill_id, 'Skill request')}</h2>
+            <p className="line-clamp-3 text-ink-soft">{r.topic_description}</p>
+            <div className="mt-auto flex items-center justify-between gap-2 border-t border-blush-border pt-3">
+              <span className="flex items-center gap-2"><Initials name={nameOf(r.learner_id)} /><span className="font-semibold">{nameOf(r.learner_id)}</span></span>
+              <Link className={`${r.status === 'open' && tab === '' ? 'btn' : 'btn-outline'} no-underline ${r.status === 'open' && tab === '' ? '!text-white' : ''}`} to={`/skills/${r._id}`}>
+                {r.status === 'open' && tab === '' ? 'Volunteer' : 'View'}</Link></div>
+          </div>))}
+      </div>
     </section>
   );
 }

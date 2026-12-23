@@ -20,6 +20,7 @@ import PublicProfile from './pages/PublicProfile';
 import { useAuth } from './context/AuthContext';
 import Landing from './pages/Landing';
 import AiHistory from './pages/AiHistory';
+import CreateRequest from './pages/CreateRequest';
 import Status from './pages/Status';
 import Notes from './pages/Notes';
 import NoteDetail from './pages/NoteDetail';
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="/ai" element={<AiAssistant />} />
             <Route path="/ai/history" element={<AiHistory />} />
             <Route path="/skills" element={<SkillExchange />} />
+            <Route path="/skills/new" element={<CreateRequest />} />
             <Route path="/skills/:id" element={<RequestDetail />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/notifications" element={<Notifications />} />
