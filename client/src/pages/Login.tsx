@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { errorText } from '../services/api';
+import { AuthShell, PasswordField } from '../components/auth';
 
 export default function Login({ admin = false }: { admin?: boolean }) {
   const { login } = useAuth();
@@ -19,19 +20,21 @@ export default function Login({ admin = false }: { admin?: boolean }) {
     finally { setBusy(false); }
   };
   return (
-    <form onSubmit={submit} className="card mx-auto mt-20 w-[min(24rem,92vw)] space-y-4">
-      <h1>{admin ? 'Admin sign in' : 'Welcome back'}</h1>
-      {error && <p role="alert" className="error">{error}</p>}
-      <label className="block font-semibold">{admin ? 'Admin email' : 'Email or student ID'}
-        <input name="id" className="input" required autoComplete="username" />
-      </label>
-      <label className="block font-semibold">Password
-        <input name="password" type="password" className="input" required autoComplete="current-password" />
-      </label>
-      <button className="btn w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      {!admin && <p className="flex justify-between text-bridge-deep underline">
-        <Link to="/register">Create account</Link><Link to="/verify-email">Verify email</Link>
-      </p>}
-    </form>
+    <AuthShell>
+      <div className="mb-6 space-y-1.5 text-center">
+        <h1>{admin ? 'Admin sign in' : 'Welcome back'}</h1>
+        <p className="text-ink-soft">{admin ? 'Sign in to the Skill Bridge admin panel.' : 'Sign in to your notes, AI assistant and skill exchange.'}</p>
+      </div>
+      <form onSubmit={submit} className="card flex flex-col gap-5">
+        {error && <div role="alert" className="flex items-start gap-3 rounded-card border border-danger bg-danger-mist p-4 text-danger">
+          <span className="material-symbols-outlined" aria-hidden="true">error</span><p>{error}</p></div>}
+        <label className="block font-semibold">{admin ? 'Admin email' : 'Email or student ID'}
+          <input name="id" className="input" required autoComplete="username" /></label>
+        <PasswordField autoComplete="current-password" />
+        <button className="btn w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      </form>
+      {!admin && <p className="mt-5 text-center">New to Skill Bridge? <Link className="font-semibold underline" to="/register">Register</Link>
+        <span className="mx-2 text-ink-soft">·</span><Link className="underline" to="/verify-email">Verify email</Link></p>}
+    </AuthShell>
   );
 }

@@ -1,38 +1,52 @@
-import { FormEvent, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorText } from '../services/api';
+import { Chip, courseOf, Icon, PageHeader } from '../components/ui';
 
 type Source = { source_type: 'approved_resource' | 'private_upload'; resource_id?: string; interaction_id?: string; title?: string };
 type Cite = { chunk_id: string; title: string; section?: number; snippet: string };
 type Msg = { q: string; a: string; grounded: boolean; citations: Cite[] };
 type Question = { question: string; options: { key: string; text: string }[]; correct_key: string; explanation: string };
 
-const aiBtn = 'rounded-btn bg-orchid-mist px-3.5 py-2 font-semibold text-orchid-deep hover:bg-orchid hover:text-ink disabled:opacity-60';
+const aiBtn = 'inline-flex items-center gap-2 rounded-btn bg-orchid-mist px-3.5 py-2 font-semibold text-orchid-deep hover:bg-orchid hover:text-ink disabled:opacity-60';
+const Avatar = () => <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orchid text-ink"><Icon name="auto_awesome" className="!text-base" /></span>;
 
-function Quiz({ questions }: { questions: Question[] }) {
+export function Quiz({ questions }: { questions: Question[] }) {
+  const [i, setI] = useState(0);
   const [picked, setPicked] = useState<Record<number, string>>({});
+  const answered = Object.keys(picked).length;
+  const score = questions.filter((q, n) => picked[n] === q.correct_key).length;
+  const q = questions[i];
+  const p = picked[i];
+  if (!q) return null;
   return (
     <div className="space-y-4">
-      {questions.map((q, i) => {
-        const p = picked[i];
-        return (
-          <fieldset key={i} className="card space-y-2">
-            <legend className="px-1 font-semibold">{i + 1}. {q.question}</legend>
-            {q.options.map((o) => {
-              const state = !p ? '' : o.key === q.correct_key ? 'border-emerald-600 bg-emerald-50' : o.key === p ? 'border-danger bg-danger-mist' : '';
-              return (
-                <button key={o.key} disabled={!!p} onClick={() => setPicked({ ...picked, [i]: o.key })}
-                  className={`block w-full rounded-btn border border-blush-border px-3 py-2 text-left hover:border-bridge ${state}`}>
-                  <b>{o.key}.</b> {o.text}
-                  {p && o.key === q.correct_key && <span> ✓ Correct answer</span>}
-                  {p && o.key === p && o.key !== q.correct_key && <span> ✗ Your answer</span>}
-                </button>
-              );
-            })}
-            {p && <p className="rounded-card bg-bridge-mist p-3">{q.explanation}</p>}
-          </fieldset>
-        );
-      })}
+      <div className="space-y-1.5" aria-label="Quiz progress">
+        <div className="flex justify-between text-ink-soft"><span>Question {i + 1} of {questions.length}</span><span>Score {score} / {answered}</span></div>
+        <div className="h-2 overflow-hidden rounded-full bg-blush"><div className="bridge-gradient h-full transition-all" style={{ width: `${(answered / questions.length) * 100}%` }} /></div>
+      </div>
+      <fieldset className="card space-y-3 md:!p-8">
+        <legend className="px-1 text-xl font-semibold">{q.question}</legend>
+        {q.options.map((o) => {
+          const right = o.key === q.correct_key;
+          const cls = !p ? 'border-blush-border hover:border-bridge' : right ? 'border-emerald-600 bg-emerald-50' : o.key === p ? 'border-danger bg-danger-mist' : 'border-blush-border opacity-70';
+          return (
+            <button key={o.key} disabled={!!p} onClick={() => setPicked({ ...picked, [i]: o.key })}
+              className={`flex w-full items-center gap-3 rounded-btn border px-4 py-3 text-left ${cls}`}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blush-page font-semibold">{o.key}</span>
+              <span className="flex-1">{o.text}</span>
+              {p && right && <span className="flex items-center gap-1 font-semibold text-emerald-700"><Icon name="check_circle" /> Correct</span>}
+              {p && !right && o.key === p && <span className="flex items-center gap-1 font-semibold text-danger"><Icon name="cancel" /> Your answer</span>}
+            </button>);
+        })}
+        {p && <p className="rounded-card bg-bridge-mist p-4"><b>Why: </b>{q.explanation}</p>}
+      </fieldset>
+      <div className="flex items-center justify-between">
+        <button className="btn-outline" disabled={i === 0} onClick={() => setI(i - 1)}>Previous</button>
+        {answered === questions.length
+          ? <p className="rounded-card bg-emerald-50 px-4 py-2 font-semibold text-emerald-800" role="status">You scored {score} out of {questions.length}</p>
+          : <button className="btn" disabled={!p || i === questions.length - 1} onClick={() => setI(i + 1)}>Next question</button>}
+      </div>
     </div>
   );
 }
@@ -40,6 +54,8 @@ function Quiz({ questions }: { questions: Question[] }) {
 export default function AiAssistant() {
   const [params] = useSearchParams();
   const [notes, setNotes] = useState<any[]>([]);
+  const [privates, setPrivates] = useState<any[]>([]);
+  const [filter, setFilter] = useState('');
   const [source, setSource] = useState<Source | null>(
     params.get('resource') ? { source_type: 'approved_resource', resource_id: params.get('resource')! } : null);
   const [mode, setMode] = useState<'ask' | 'summary' | 'quiz'>('ask');
@@ -49,114 +65,131 @@ export default function AiAssistant() {
   const [count, setCount] = useState(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { api.get('/resources', { params: { limit: 100 } }).then((r) => setNotes(r.data.data)).catch(() => {}); }, []);
+  const loadPrivates = () => api.get('/ai/interactions', { params: { limit: 50 } })
+    .then((r) => setPrivates(r.data.data.filter((x: any) => x.source_type === 'private_upload'))).catch(() => {});
+  useEffect(() => { api.get('/resources', { params: { limit: 100 } }).then((r) => setNotes(r.data.data)).catch(() => {}); loadPrivates(); }, []);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [chat, busy]);
+
   const target = source && { source_type: source.source_type, resource_id: source.resource_id, interaction_id: source.interaction_id };
-
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setError('');
-    try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
-  };
-  const pick = (m: typeof mode) => { setMode(m); setResult(null); setError(''); };
-
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); } };
+  const choose = (s: Source | null) => { setSource(s); setChat([]); setResult(null); setMode('ask'); setError(''); };
   const upload = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    run(async () => {
-      const d = (await api.post('/ai/private-notes', f)).data.data;
-      setSource({ source_type: 'private_upload', interaction_id: d.interaction_id, title: d.title });
-      setChat([]); setResult(null);
-    });
+    run(async () => { const d = (await api.post('/ai/private-notes', f)).data.data; choose({ source_type: 'private_upload', interaction_id: d.interaction_id, title: d.title }); loadPrivates(); });
   };
-  const ask = (e: FormEvent) => {
-    e.preventDefault();
-    const q = question.trim();
+  const ask = (e?: FormEvent, preset?: string) => {
+    e?.preventDefault();
+    const q = (preset ?? question).trim();
     if (!q || !target) return;
     run(async () => {
       const d = (await api.post('/ai/ask', { question: q, ...target })).data.data;
-      setChat((c) => [...c, { q, a: d.answer, grounded: d.grounded, citations: d.citations ?? [] }]);
-      setQuestion('');
+      setChat((c) => [...c, { q, a: d.answer, grounded: d.grounded, citations: d.citations ?? [] }]); setQuestion('');
     });
   };
   const generate = (type: 'summary' | 'quiz') => run(async () => {
     setResult(null);
-    const options = type === 'quiz' ? { count } : undefined;
-    const d = (await api.post('/ai/interactions', { interaction_type: type, ...target, options })).data.data;
+    const d = (await api.post('/ai/interactions', { interaction_type: type, ...target, options: type === 'quiz' ? { count } : undefined })).data.data;
     setResult({ type, ...d.result });
   });
 
   const selected = notes.find((n) => n._id === source?.resource_id);
+  const title = source?.title ?? selected?.title ?? 'Selected note';
+  const ready = (n: any) => !n.index_status || n.index_status === 'indexed';
+  const shown = notes.filter((n) => n.title.toLowerCase().includes(filter.toLowerCase()));
+
+  if (!source) return (
+    <section className="space-y-6">
+      <PageHeader title="AI study assistant" sub="Ask questions about a note and get answers with sources. If the note doesn't say, the AI says so instead of guessing.">
+        <Link className="btn-outline no-underline" to="/ai/history">History</Link></PageHeader>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="grid items-stretch gap-6 lg:grid-cols-12">
+        <div className="card flex flex-col gap-4 lg:col-span-7">
+          <h2 className="text-xl font-semibold">Choose an approved note</h2>
+          <input className="input !mt-0" aria-label="Filter notes" placeholder="Filter by title" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <div className="max-h-96 space-y-3 overflow-y-auto">
+            {shown.length === 0 && <p className="text-ink-soft">No approved notes found.</p>}
+            {shown.map((n) => (
+              <button key={n._id} disabled={!ready(n)} onClick={() => choose({ source_type: 'approved_resource', resource_id: n._id })}
+                className="block w-full rounded-card border border-blush-border bg-blush-page/50 p-4 text-left hover:bg-white hover:shadow-md disabled:opacity-60">
+                <span className="flex flex-wrap items-center gap-2"><Chip>{courseOf(n).split(' ')[0] || 'Note'}</Chip>
+                  {!ready(n) && <span className="text-xs text-amber-800">Preparing for AI…</span>}</span>
+                <span className="mt-1 block font-semibold">{n.title}</span></button>))}
+          </div>
+        </div>
+        <div className="card flex flex-col gap-4 lg:col-span-5">
+          <div><h2 className="text-xl font-semibold">Upload a private note</h2><p className="text-ink-soft">Study your own handouts without publishing them. Only you can see this note.</p></div>
+          <form onSubmit={upload} className="space-y-3 rounded-card border-2 border-dashed border-blush-border bg-blush-page p-5 text-center">
+            <Icon name="lock" className="!text-3xl text-orchid-deep" />
+            <input className="input" name="file" type="file" accept="application/pdf" required aria-label="Private PDF" />
+            <p className="text-ink-soft">PDF only</p>
+            <button className={aiBtn} disabled={busy}>{busy ? 'Uploading…' : 'Upload privately'}</button></form>
+          {privates.length > 0 && <div className="space-y-2"><h3 className="font-semibold">Your private notes</h3>
+            {privates.map((p) => (
+              <button key={p.id} onClick={() => choose({ source_type: 'private_upload', interaction_id: p.id, title: p.title })}
+                className="flex w-full items-center gap-2 rounded-card border border-blush-border bg-blush-page/50 p-3 text-left hover:bg-white">
+                <Icon name="picture_as_pdf" className="text-orchid-deep" /><span className="flex-1 font-semibold">{p.title}</span><Chip tone="orchid">Private</Chip></button>))}</div>}
+        </div>
+      </div>
+    </section>
+  );
+
   return (
     <section className="space-y-4">
-      <h1>AI assistant</h1>
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="card space-y-2">
-          <h2 className="font-semibold">Use an approved note</h2>
-          <select className="input" aria-label="Approved note" value={source?.source_type === 'approved_resource' ? source.resource_id ?? '' : ''}
-            onChange={(e) => { setSource(e.target.value ? { source_type: 'approved_resource', resource_id: e.target.value } : null); setChat([]); setResult(null); }}>
-            <option value="">Choose a note</option>
-            {notes.map((n) => <option key={n._id} value={n._id}>{n.title}</option>)}
-          </select>
-          {selected?.index_status && selected.index_status !== 'indexed' &&
-            <p className="rounded-card bg-amber-50 p-3">This note is still being prepared for AI ({selected.index_status}). Try again in a minute.</p>}
-        </div>
-        <form onSubmit={upload} className="card space-y-2">
-          <h2 className="font-semibold">Or upload a private PDF</h2>
-          <input className="input" name="file" type="file" accept="application/pdf" required aria-label="Private PDF" />
-          <button className={aiBtn} disabled={busy}>{busy ? 'Working…' : 'Upload privately'}</button>
-          <p className="text-ink-soft">Only you can see this note.</p>
-        </form>
-      </div>
-
-      {error && <p role="alert" className="error">{error}</p>}
-      {!source ? <p className="card">Choose or upload a note to begin.</p> : <>
-        <p className="font-semibold">Source: {source.title ?? selected?.title ?? 'selected note'}</p>
-        <div role="tablist" className="flex gap-2">
-          {(['ask', 'summary', 'quiz'] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => pick(m)}
-              className={mode === m ? 'btn capitalize' : 'btn-outline capitalize'}>{m === 'ask' ? 'Ask a question' : m}</button>
-          ))}
-        </div>
-
-        {mode === 'ask' && <>
-          {chat.map((m, i) => (
-            <div key={i} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[85%] rounded-card bg-bridge-mist p-3">{m.q}</p>
-              <div className="card max-w-[85%] space-y-2">
-                {m.grounded ? <p className="whitespace-pre-wrap">{m.a}</p>
-                  : <p>I couldn't find this in the selected notes. Try rephrasing, or pick a different note.</p>}
-                {m.grounded && m.citations.length > 0 && <ul className="flex flex-wrap gap-2" aria-label="Sources">
-                  {m.citations.map((c) => (
-                    <li key={c.chunk_id} title={c.snippet} className="rounded-full bg-bridge-mist px-2.5 py-1 text-xs font-semibold text-bridge-deep">
-                      {c.title}{c.section != null && ` · part ${c.section}`}</li>))}
-                </ul>}
-              </div>
-            </div>
-          ))}
-          <form onSubmit={ask} className="flex gap-2">
-            <input className="input !mt-0" aria-label="Your question" placeholder="Ask about this note" value={question} onChange={(e) => setQuestion(e.target.value)} />
-            <button className={aiBtn} disabled={busy || !question.trim()}>{busy ? 'Thinking…' : 'Ask'}</button>
-          </form>
-        </>}
-
-        {mode === 'summary' && <>
-          <button className={aiBtn} disabled={busy} onClick={() => generate('summary')}>{busy ? 'Generating…' : 'Generate summary'}</button>
-          {result?.type === 'summary' && <div className="card space-y-3">
-            <div><h2 className="font-semibold">Summary</h2><p>{result.summary}</p></div>
-            <div><h2 className="font-semibold">In simple words</h2><p>{result.easy_explanation}</p></div>
-            <ul className="list-disc pl-5">{result.key_points?.map((k: string, i: number) => <li key={i}>{k}</li>)}</ul>
-          </div>}
-        </>}
-
-        {mode === 'quiz' && <>
-          <div className="flex items-center gap-2">
-            <label>Questions <select className="input !mt-0 inline w-20" value={count} onChange={(e) => setCount(+e.target.value)}>
-              {[3, 5, 8, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
-            <button className={aiBtn} disabled={busy} onClick={() => generate('quiz')}>{busy ? 'Generating…' : 'Generate quiz'}</button>
+      <PageHeader title="AI study assistant"><Link className="btn-outline no-underline" to="/ai/history">History</Link></PageHeader>
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        <aside className="card space-y-4 lg:col-span-4">
+          <div className="space-y-1"><p className="text-xs uppercase tracking-wider text-ink-soft">Source</p>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {source.source_type === 'private_upload' ? <Chip tone="orchid">Private · only you</Chip> : selected && <Chip>{courseOf(selected).split(' ')[0]}</Chip>}</div>
+          <div className="space-y-2">
+            {([['ask', 'chat_bubble', 'Ask a question'], ['summary', 'summarize', 'Summary'], ['quiz', 'quiz', 'Practice quiz']] as const).map(([m, ic, label]) => (
+              <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); setResult(null); setError(''); }}
+                className={`flex w-full items-center gap-3 rounded-btn px-3 py-2.5 font-semibold ${mode === m ? 'bg-orchid-mist text-orchid-deep' : 'hover:bg-blush-page'}`}><Icon name={ic} />{label}</button>))}
           </div>
-          {result?.type === 'quiz' && <Quiz key={result.questions?.[0]?.question} questions={result.questions} />}
-        </>}
-      </>}
+          <button className="btn-outline w-full" onClick={() => choose(null)}>Change source</button>
+          <p className="text-xs text-ink-soft">Suggestions only; not guaranteed exam content.</p>
+        </aside>
+        <div className="space-y-4 lg:col-span-8">
+          {error && <p role="alert" className="error">{error}</p>}
+          {mode === 'ask' && <div className="card flex min-h-[26rem] flex-col !p-0">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5" aria-live="polite">
+              {chat.length === 0 && <div className="flex items-start gap-3"><Avatar /><div className="space-y-3"><p>Ask me anything about <b>{title}</b>. I'll answer only from this note and show my sources.</p>
+                <div className="flex flex-wrap gap-2">{['Summarize the main ideas', 'What are the key definitions?', 'What might an exam ask?'].map((s) => <button key={s} className={aiBtn} disabled={busy} onClick={() => ask(undefined, s)}>{s}</button>)}</div></div></div>}
+              {chat.map((m, n) => (
+                <div key={n} className="space-y-3">
+                  <p className="ml-auto w-fit max-w-lg rounded-card rounded-br-sm bg-bridge-deep px-4 py-3 text-white">{m.q}</p>
+                  <div className="flex items-start gap-3"><Avatar />
+                    <div className="max-w-xl space-y-2 rounded-card rounded-tl-sm border border-blush-border bg-white px-4 py-3">
+                      {m.grounded ? <p className="whitespace-pre-wrap">{m.a}</p> : <p>I couldn't find that in the selected notes. Try rephrasing, or pick a different note.</p>}
+                      {m.grounded && m.citations.length > 0 && <ul className="flex flex-wrap gap-2" aria-label="Sources">{m.citations.map((c) => (
+                        <li key={c.chunk_id} title={c.snippet} className="rounded-full bg-bridge-mist px-2.5 py-1 text-xs font-semibold text-bridge-deep">{c.title}{c.section != null && ` · part ${c.section}`}</li>))}</ul>}
+                    </div></div></div>))}
+              {busy && <div className="flex items-center gap-3"><Avatar /><p className="text-ink-soft" role="status">Reading the note…</p></div>}
+              <div ref={end} />
+            </div>
+            <form onSubmit={ask} className="flex gap-2 border-t border-blush-border p-4">
+              <input className="input !mt-0" aria-label="Ask a question" placeholder="Ask a question about this note" value={question} onChange={(e) => setQuestion(e.target.value)} />
+              <button className="btn" disabled={busy || !question.trim()}>Ask</button></form>
+          </div>}
+          {mode === 'summary' && <div className="space-y-4">
+            <button className={aiBtn} disabled={busy} onClick={() => generate('summary')}><Icon name="auto_awesome" />{busy ? 'Generating…' : result ? 'Regenerate summary' : 'Generate summary'}</button>
+            {result?.type === 'summary' && <div className="card space-y-4">
+              <div><h2 className="text-lg font-semibold">Summary</h2><p>{result.summary}</p></div>
+              <div className="rounded-card bg-orchid-mist p-4"><h2 className="font-semibold text-orchid-deep">In simple words</h2><p>{result.easy_explanation}</p></div>
+              <div><h2 className="font-semibold">Key points</h2><ul className="list-disc pl-5">{result.key_points?.map((k: string, n: number) => <li key={n}>{k}</li>)}</ul></div></div>}
+          </div>}
+          {mode === 'quiz' && <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 font-semibold">Questions
+                <select className="input !mt-0 w-20" value={count} onChange={(e) => setCount(+e.target.value)}>{[3, 5, 8, 10].map((n) => <option key={n}>{n}</option>)}</select></label>
+              <button className={aiBtn} disabled={busy} onClick={() => generate('quiz')}><Icon name="auto_awesome" />{busy ? 'Generating…' : result ? 'New quiz' : 'Generate quiz'}</button></div>
+            {result?.type === 'quiz' && <Quiz key={result.questions?.[0]?.question} questions={result.questions} />}
+          </div>}
+        </div>
+      </div>
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { api, errorText } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { idOf, nameOf, StatusChip } from '../components/ui';
@@ -69,7 +69,7 @@ export default function RequestDetail() {
           const who = v.volunteer_id ?? v;
           return (
             <div key={v._id} className="card flex items-center justify-between gap-3">
-              <div><b>{nameOf(who)}</b>{who.bio && <p className="text-ink-soft">{who.bio}</p>}
+              <div><Link className="font-bold text-bridge-deep underline" to={`/users/${idOf(who)}`}>{nameOf(who)}</Link>{who.bio && <p className="text-ink-soft">{who.bio}</p>}
                 {who.mentor_rating?.count > 0 && <p>Rating {who.mentor_rating.average} ({who.mentor_rating.count})</p>}</div>
               <button className="btn" onClick={() => act(() => api.post(`/skill-requests/${id}/select-mentor`, { volunteer_id: idOf(who) }), 'Mentor selected.')}>Select</button>
             </div>

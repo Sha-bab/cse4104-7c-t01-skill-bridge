@@ -18,9 +18,9 @@ import {
 export const departmentsRouter = Router()
 departmentsRouter.get('/', asyncHandler(async (_req, res) => ok(res, await listDepartments())))
 
-// /courses (student/faculty, verified)
+// /courses (student/faculty/admin, verified)
 const router = Router()
-router.use(authenticate, requireRole('student', 'faculty'), requireVerified)
+router.use(authenticate, requireRole('student', 'faculty', 'admin'), requireVerified)
 
 router.get(
   '/',

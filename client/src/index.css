@@ -2,7 +2,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-@layer base { body { @apply bg-blush-page text-ink text-sm; } h1 { @apply text-2xl font-semibold; } }
+@layer base { body { @apply bg-blush-page text-ink text-sm; } h1 { @apply text-3xl font-semibold; } }
 @layer components {
   .btn { @apply rounded-btn bg-bridge-deep px-5 py-2.5 font-semibold text-white hover:bg-bridge-darkest disabled:opacity-60 focus-visible:ring-4 ring-bridge/35; }
   .btn-outline { @apply rounded-btn border border-bridge px-4 py-2 font-semibold text-bridge-deep hover:bg-bridge-mist; }
@@ -10,3 +10,9 @@
   .card { @apply rounded-card border border-blush-border bg-white p-6; }
   .error { @apply rounded-card bg-danger-mist p-3 text-danger; }
 }
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..24,400,0,0&display=swap');
+.material-symbols-outlined { font-family: 'Material Symbols Outlined'; font-size: 20px; line-height: 1; font-variation-settings: 'FILL' 0, 'wght' 400; }
+.bridge-gradient { background: linear-gradient(135deg, #3291B6 0%, #BB8ED0 100%); }
+:focus-visible { outline: 3px solid rgb(50 145 182 / 0.6); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; transform: none !important; } }
+a { @apply text-bridge-deep; }
