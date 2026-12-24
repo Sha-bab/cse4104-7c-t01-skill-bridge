@@ -97,12 +97,14 @@ The AI assistant uses Retrieval-Augmented Generation (RAG) to answer questions u
 - **AI Learning Assistant (RAG):** PDF text extraction & chunking, Gemini embeddings + Atlas Vector Search (`note_chunk`), grounded Q&A with citations, summary/quiz generation, and private AI note threads.
 - **Skill Exchange, Sessions & Real-Time Chat:** Skill requests, mentor volunteering & selection, session scheduling/completion/reviews, REST + Socket.IO chat, and live in-app notifications.
 
-### Frontend (`client/`) — Scaffolded
-- React (Vite) + TypeScript + Tailwind CSS project initialized in `client/`; UI pages are in progress.
+### Frontend (`client/`) — MVP Built (Step 18)
+- **Pages & Routing:** 24 pages across student/faculty and admin route trees (`/welcome`, `/login`, `/register`, `/verify-email`, `/`, `/profile`, `/users/:id`, `/notes`, `/notes/:id`, `/notes/upload`, `/my-notes`, `/ai`, `/ai/history`, `/skills`, `/skills/new`, `/skills/:id`, `/chat`, `/notifications`, `/admin`, `/admin/verifications`, `/admin/users`, `/admin/notes`, `/admin/courses`).
+- **API & Real-Time:** Axios client (`services/api.ts`) with in-memory access token, shared refresh-token rotation, blob PDF/avatar fetching, and Socket.IO (`context/Realtime.tsx`) for live chat and notifications.
+- **Quality & Testing:** TypeScript strict mode (`0` errors), Vite production build passing, and `18` automated Vitest + React Testing Library tests passing (`npm test`). See [frontend-progress.md](documentation/reports/frontend-progress.md) for details.
 
 ### Remaining Work
-- Resolve the `FacultyProfile` `profile_picture` TypeScript typing error in `server/src/modules/users/users.service.ts` (`npx tsc --noEmit`).
-- Complete end-to-end API testing (Postman/Thunder Client) and build out the React frontend pages.
+- Run the full end-to-end demo checklist (`documentation/frontend-demo-checklist.md`) against the live backend.
+- Complete Part 2 of the backend readiness audit with authenticated admin/student/faculty responses.
 - Configure the MongoDB Atlas Vector Search index and Gemini API key on the deployed environment.
 
 ## Project Structure
