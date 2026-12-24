@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { api, errorText, setToken } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Avatar from '../components/Avatar';
+import { Chip, Icon, PageHeader } from '../components/ui';
 
 type Row = { skill_id: string; skill_type: string; proficiency_level: string };
 
@@ -13,6 +14,7 @@ export default function Profile() {
   const [ver, setVer] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [edit, setEdit] = useState(false);
   const student = user?.role === 'student';
 
   useEffect(() => {
@@ -42,9 +44,24 @@ export default function Profile() {
   const setRow = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <section className="space-y-4">
-      <h1>My profile</h1>
+      <PageHeader title="My profile" sub="This is how other students see you. Your email and ID stay private.">
+        <button className="btn" aria-pressed={edit} onClick={() => setEdit(!edit)}><Icon name="edit" /> {edit ? 'Done editing' : 'Edit profile'}</button></PageHeader>
       {error && <p role="alert" className="error">{error}</p>}
       {info && <p role="status" className="rounded-card bg-bridge-mist p-3">{info}</p>}
+      {me && <div className="card space-y-5">
+        <div className="flex flex-wrap items-center gap-4">
+          <Avatar userId={user?.id} name={me.user.name} has={!!p.profile_picture} version={ver} />
+          <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl font-semibold">{me.user.name}</h2>
+            <Chip>{me.user.verification_status === 'verified' ? '✓ Verified' : me.user.verification_status}</Chip></div>
+            <p className="capitalize text-ink-soft">{me.user.role}{p.department_id?.department_name && ` · ${p.department_id.department_name}`}{p.semester && ` · Semester ${p.semester}`}</p></div></div>
+        {(p.bio || p.expertise) && <div><h3 className="font-semibold">About</h3><p>{p.bio ?? p.expertise}</p></div>}
+        {student && <div className="grid gap-4 sm:grid-cols-2">
+          {(['offered', 'wanted'] as const).map((t) => (
+            <div key={t}><h3 className="mb-2 flex items-center gap-1 font-semibold"><Icon name={t === 'offered' ? 'volunteer_activism' : 'school'} />{t === 'offered' ? 'Skills offered' : 'Skills wanted'}</h3>
+              <ul className="flex flex-wrap gap-2">{rows.filter((r) => r.skill_type === t && r.skill_id).map((r) => <li key={r.skill_id}><Chip tone={t === 'offered' ? 'bridge' : 'rose'}>{skills.find((x) => x._id === r.skill_id)?.skill_name ?? 'Skill'}</Chip></li>)}
+                {!rows.some((r) => r.skill_type === t && r.skill_id) && <li className="text-ink-soft">None yet.</li>}</ul></div>))}</div>}
+      </div>}
+      {edit && <>
       {me && <form onSubmit={save} className="card space-y-3">
         <div className="flex items-center gap-4">
           <Avatar userId={user?.id} name={me.user.name} has={!!p.profile_picture} version={ver} />
@@ -82,8 +99,9 @@ export default function Profile() {
           <button className="btn" onClick={saveSkills}>Save skills</button></div>
       </div>}
 
+      </>}
       <form onSubmit={password} className="card space-y-3">
-        <h2 className="text-lg font-semibold">Change password</h2>
+        <h2 className="text-lg font-semibold">Account security</h2>
         <label className="block font-semibold">Current password<input name="current" type="password" className="input" required autoComplete="current-password" /></label>
         <label className="block font-semibold">New password (8 or more characters)<input name="next" type="password" minLength={8} maxLength={72} className="input" required autoComplete="new-password" /></label>
         <button className="btn">Change password</button>

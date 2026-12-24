@@ -15,8 +15,11 @@ export default function Layout({ admin: isAdmin = false }: { admin?: boolean }) 
   if (loading) return <p className="p-8">Loading…</p>;
   if (!user || (user.role === 'admin') !== isAdmin)
     return <Navigate to={isAdmin ? '/admin/login' : '/welcome'} replace />;
-  if (!isAdmin && user.verification_status !== 'verified' && pathname !== '/' && pathname !== '/profile') return <Navigate to="/" replace />;
-  const links = isAdmin ? admin : student;
+  const studentOnly = ['/skills', '/chat'];
+  if (!isAdmin && user.verification_status !== 'verified' && !['/', '/profile', '/notifications'].includes(pathname)) return <Navigate to="/" replace />;
+  // Skill exchange and chat are student-only on the backend; faculty would only get 403s.
+  if (!isAdmin && user.role === 'faculty' && studentOnly.some((r) => pathname.startsWith(r))) return <Navigate to="/" replace />;
+  const links = isAdmin ? admin : student.filter(([to]) => user.role === 'student' || !studentOnly.includes(to));
   const item = ([to, label, icon]: string[], bar = false) => (
     <NavLink key={to} to={to} end className={({ isActive }) => bar
       ? `flex min-w-[4.5rem] flex-col items-center gap-0.5 px-2 py-2 text-xs font-semibold no-underline ${isActive ? '!text-bridge-deep' : '!text-ink-soft'}`

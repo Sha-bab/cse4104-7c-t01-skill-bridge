@@ -22,8 +22,9 @@ export default function Login({ admin = false }: { admin?: boolean }) {
   return (
     <AuthShell>
       <div className="mb-6 space-y-1.5 text-center">
-        <h1>{admin ? 'Admin sign in' : 'Welcome back'}</h1>
-        <p className="text-ink-soft">{admin ? 'Sign in to the Skill Bridge admin panel.' : 'Sign in to your notes, AI assistant and skill exchange.'}</p>
+        {admin && <span className="bridge-gradient mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-card text-white"><span className="material-symbols-outlined !text-3xl" aria-hidden="true">admin_panel_settings</span></span>}
+        <h1>{admin ? 'Admin panel' : 'Welcome back'}</h1>
+        <p className="text-ink-soft">{admin ? 'Skill Bridge moderation. Sign in with your administrator credentials.' : 'Sign in to your notes, AI assistant and skill exchange.'}</p>
       </div>
       <form onSubmit={submit} className="card flex flex-col gap-5">
         {error && <div role="alert" className="flex items-start gap-3 rounded-card border border-danger bg-danger-mist p-4 text-danger">

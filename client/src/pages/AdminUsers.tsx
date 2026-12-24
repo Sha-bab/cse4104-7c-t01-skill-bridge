@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorText } from '../services/api';
-import { StatusChip, idOf } from '../components/ui';
+import { StatusChip, idOf, PageHeader } from '../components/ui';
+import AdminTabs from '../components/AdminTabs';
 
 export default function AdminUsers() {
   const [rows, setRows] = useState<any[] | null>(null);
@@ -29,7 +30,8 @@ export default function AdminUsers() {
 
   return (
     <section className="space-y-3">
-      <h1>Users</h1>
+      <PageHeader title="User verification" sub="Verify pending institutional IDs and manage account statuses across the university." />
+      <AdminTabs />
       <div className="flex flex-wrap gap-3">
         <input className="input !mt-0 w-64" aria-label="Search users" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="input !mt-0 w-40" aria-label="Role" value={role} onChange={(e) => setRole(e.target.value)}>
