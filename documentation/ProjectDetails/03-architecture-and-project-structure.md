@@ -6,7 +6,7 @@
 
 | Layer | Technology |
 |---|---|
-| Frontend | React + Vite (TypeScript), React Router, Tailwind CSS, TanStack Query |
+| Frontend | React + Vite (TypeScript), React Router, Tailwind CSS, axios, socket.io-client |
 | Backend | Node.js + Express (TypeScript) |
 | Database | MongoDB Atlas + Mongoose |
 | Vector search | MongoDB Atlas Vector Search |
@@ -87,20 +87,23 @@ Each module owns its model(s), validation schemas, service (rules from `06-busin
 
 Malware scanning is not an adapter in MVP: use MIME + magic-byte + size checks (`13` NFR-09).
 
-## 6. Frontend structure
+## 6. Frontend structure *(implemented)*
 
 ```
 client/src/
-├─ main.tsx · App.tsx
-├─ routes/        # public, student/faculty (guarded), admin (separate tree)
-├─ features/      # auth, profile, resources, skills, sessions, chat, ai, notifications, admin
-│   └─ <feature>/ { api.ts · components/ · pages/ · types.ts }
-├─ components/    # shared UI
-├─ hooks/         # useAuth, useSocket, useDebounce
-├─ lib/           # apiClient (+refresh), queryClient, socket
-└─ styles/
+├─ main.tsx · App.tsx          # route table; AuthProvider + RealtimeProvider wrap the router
+├─ pages/                      # one file per screen
+│   ├─ public: Landing, Login (student/faculty + admin via prop), Register, VerifyEmail, Status
+│   ├─ student/faculty: Dashboard, Profile, PublicProfile, Notes, NoteDetail, Upload, MyNotes,
+│   │                    AiAssistant, AiHistory, SkillExchange, RequestDetail, Chat, Notifications
+│   └─ admin: AdminDashboard, Verifications, NoteApprovals, AdminUsers, AdminCourses
+├─ components/                 # Layout (sidebar + mobile tab bar, role guard), Logo, Avatar, ui.tsx (StatusChip, Stars, helpers)
+├─ context/                    # AuthContext (user, login, logout), Realtime (Socket.IO, unread count, toast)
+├─ services/api.ts             # axios client, in-memory token, single-flight refresh, errorText, openPdf
+├─ hooks/ · utils/             # reserved
+└─ index.css                   # Tailwind layers, component classes (.btn, .card, .input), focus + reduced-motion rules
 ```
-Rules: server state only through TanStack Query; no raw `fetch` in components; role guards on routes; admin panel is a **separate route tree and login**.
+Rules: no raw `fetch` in components (use `services/api.ts`); role guards live in `components/Layout.tsx` (`<Layout />` for student/faculty, `<Layout admin />` for admin); admin is a separate route tree and login; PDFs and avatars are fetched as blobs because they sit behind the Bearer token. `features/<name>/` and TanStack Query from the original plan were **not** adopted (DEC-26).
 
 ## 7. Real-time
 - Socket.IO authenticates with the access token on connect; per-user room and per-conversation rooms.

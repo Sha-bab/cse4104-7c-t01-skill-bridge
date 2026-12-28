@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import Logo from '../components/Logo';
 import { Chip, Icon } from '../components/ui';
+import { useAuth } from '../context/AuthContext';
 
 const nav = [['#notes', 'Notes library'], ['#ai', 'AI assistant'], ['#skills', 'Skill exchange'], ['#verified', 'Verified community']];
 const Sample = () => <span className="rounded-full bg-blush px-2 py-0.5 text-xs font-semibold text-ink-soft">Example</span>;
 
 export default function Landing() {
+  const { user } = useAuth();
+  const dash = user?.role === 'admin' ? '/admin' : '/';
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-blush-border bg-white">
@@ -13,8 +16,12 @@ export default function Landing() {
           <Logo to="/welcome" />
           <nav aria-label="Sections" className="hidden items-center gap-6 md:flex">
             {nav.map(([h, l]) => <a key={h} href={h} className="font-semibold !text-ink-soft no-underline hover:!text-ink">{l}</a>)}</nav>
-          <div className="flex gap-2"><Link className="btn-outline no-underline" to="/login">Log in</Link>
-            <Link className="btn no-underline !text-white" to="/register">Register</Link></div>
+          {user ? (
+            <div className="flex gap-2"><Link className="btn no-underline !text-white" to={dash}>Dashboard</Link></div>
+          ) : (
+            <div className="flex gap-2"><Link className="btn-outline no-underline" to="/login">Log in</Link>
+              <Link className="btn no-underline !text-white" to="/register">Register</Link></div>
+          )}
         </div>
       </header>
       <main>
@@ -24,8 +31,12 @@ export default function Landing() {
               <Chip>University study commons</Chip>
               <h1 className="text-balance text-4xl font-bold leading-tight sm:text-5xl">Course notes, cited AI, and peer mentors in one place</h1>
               <p className="text-base text-ink-soft">Stop digging through scattered group chats before midterms. Browse admin-approved notes by course, teacher, semester and section, ask questions with sources, and learn from senior peers.</p>
-              <div className="flex flex-wrap gap-3"><Link className="btn no-underline !text-white" to="/register">Register with campus email</Link>
-                <Link className="btn-outline no-underline" to="/login">I already have an account</Link></div>
+              {user ? (
+                <div className="flex flex-wrap gap-3"><Link className="btn no-underline !text-white" to={dash}>Go to dashboard</Link></div>
+              ) : (
+                <div className="flex flex-wrap gap-3"><Link className="btn no-underline !text-white" to="/register">Register with campus email</Link>
+                  <Link className="btn-outline no-underline" to="/login">I already have an account</Link></div>
+              )}
             </div>
             <div className="space-y-4" aria-label="Example of the app">
               <div className="card space-y-2"><div className="flex items-center justify-between"><Chip>CSE 2101</Chip><Sample /></div>

@@ -47,7 +47,7 @@ Legend: ✅ allowed · ❌ denied · 🔸 own items only
 | Browse open requests | ❌ | ✅ | ❌ | ❌ |
 | Volunteer (not own request, once) | ❌ | ✅ | ❌ | ❌ |
 | Select mentor | ❌ | 🔸 learner | ❌ | ❌ |
-| Propose / confirm / cancel session | ❌ | 🔸 participants | ❌ | ❌ |
+| Schedule / edit / cancel session | ❌ | 🔸 participants | ❌ | ❌ |
 | Mark session complete | ❌ | 🔸 participants | ❌ | ❌ |
 | Review mentor (completed session) | ❌ | 🔸 learner | ❌ | ❌ |
 | Chat | ❌ | 🔸 participants | ❌ | ❌ |

@@ -30,12 +30,12 @@ export default function Layout({ admin: isAdmin = false }: { admin?: boolean }) 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
       <aside aria-label="Sidebar" className={`hidden border-r border-blush-border p-4 lg:block ${isAdmin ? 'bg-bridge-darkest' : 'bg-blush'}`}>
-        <div className="mb-6 px-1"><Logo to={isAdmin ? '/admin' : '/'} light={isAdmin} />{isAdmin && <p className="mt-1 text-xs text-white/70">Admin panel</p>}</div>
+        <div className="mb-6 px-1"><Logo to="/welcome" light={isAdmin} />{isAdmin && <p className="mt-1 text-xs text-white/70">Admin panel</p>}</div>
         <nav aria-label="Main" className="space-y-1.5">{links.map((l) => item(l))}</nav>
       </aside>
       <div>
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-blush-border bg-white px-4 sm:px-6">
-          <span className="lg:hidden"><Logo to={isAdmin ? '/admin' : '/'} /></span><span className="hidden lg:block" />
+          <span className="lg:hidden"><Logo to="/welcome" /></span><span className="hidden lg:block" />
           <div className="flex items-center gap-2">
             {!isAdmin && <NavLink to="/notifications" className="btn-outline relative !px-3" aria-label={`Notifications, ${unread} unread`}>
               <span className="material-symbols-outlined" aria-hidden="true">notifications</span>

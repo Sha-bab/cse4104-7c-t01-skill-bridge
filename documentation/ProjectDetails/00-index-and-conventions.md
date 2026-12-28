@@ -2,7 +2,7 @@
 
 > **Project:** Skill Bridge — AI-Powered Academic Collaboration and Skill-Sharing Platform
 > **Team:** CSE4104-7C-T01 · **Stack:** MERN + TypeScript
-> **Doc set version:** 0.2 (**MVP-only scope cut**) · **Last updated:** 2026-12-02
+> **Doc set version:** 0.3 (**MVP-only scope cut**) · **Last updated:** 2026-12-24
 
 This is the **entry point**. Every AI agent session (and every human) reads this file first.
 
@@ -127,6 +127,10 @@ All decisions below are **proposed defaults for the lean MVP**. Edit the Decisio
 | DEC-23 | Session completion | Either participant may mark a **scheduled** session `completed` (no separate propose/confirm step). Only the learner may review. |
 | DEC-24 | Research-interest consent | Moot (feature CUT). |
 | DEC-25 | Teachers as faculty users | `CourseFaculty` links verified `faculty` users (`course_id`, `faculty_id`); `teacher_name` is not used in MVP. |
+| DEC-26 | Frontend layout | `client/src/{pages,components,context,services}`; no `features/` folders, no TanStack Query (plain axios + component state). |
+| DEC-27 | Frontend auth | Access token in memory only; one shared refresh call (the refresh cookie rotates); Socket.IO reads the current token and refreshes once on connect error. |
+| DEC-28 | Protected files | PDFs and avatars are fetched as blobs with the Bearer token (`openPdf`, `Avatar`); no plain download links. |
+| DEC-29 | Frontend design source | `12-design.md` (token and component guideline) plus the HTML prototypes in `skill_bridge_*/code.html`. Primary buttons use `bridge-deep` and danger text `#B91C1C` for WCAG AA. |
 
 ---
 
@@ -137,3 +141,4 @@ All decisions below are **proposed defaults for the lean MVP**. Edit the Decisio
 | 2026-11-29 | all | v0.1 initial doc set |
 | 2026-12-02 | all | v0.2 scope cut to minimum deliverable: feed, stars, leaderboard, direct requests, faculty extras, reports, moderator, video, flashcards/viva/exam topics/note checker, reputation, view/download stats removed |
 | 2026-12-04 | `00`–`13`, `srs.md` | Synced docs with implemented MVP backend (env vars, `User` fields, GridFS storage, faculty-user teachers, AI/RAG setup, direct-scheduled sessions, `declined` volunteers, pair conversations) |
+| 2026-12-24 | `00`, `01`, `03`, `04`, `12` | Synced docs with the built frontend: structure (03 §6), DEC-26–29, new design guideline (12), session flow wording (01, 11) |
