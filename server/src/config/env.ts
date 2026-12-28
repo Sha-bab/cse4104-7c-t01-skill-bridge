@@ -16,6 +16,10 @@ const schema = z.object({
   OTP_EXPIRES_MINUTES: z.coerce.number().default(10),
   EMAIL_FROM: z.string().default("Skill Bridge <no-reply@skillbridge.local>"),
   RESEND_API_KEY: z.string().optional(),
+  SMTP_HOST: z.string().default("smtp.gmail.com"),
+  SMTP_PORT: z.coerce.number().default(465),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
 
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_CHAT_MODEL: z.string().default("gemini-2.5-flash"),
