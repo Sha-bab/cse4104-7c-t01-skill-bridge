@@ -1,3 +1,4 @@
+import dns from 'node:dns'
 import mongoose from 'mongoose'
 import { env } from './env'
 
@@ -33,10 +34,23 @@ const registerConnectionListeners = (): void => {
 export const connectDB = async (): Promise<void> => {
   registerConnectionListeners()
 
-  await mongoose.connect(env.MONGODB_URI, {
+  const opts = {
     serverSelectionTimeoutMS: 5000,
     autoIndex: env.NODE_ENV !== 'production',
-  })
+  }
+
+  try {
+    await mongoose.connect(env.MONGODB_URI, opts)
+  } catch (err) {
+    const e = err as NodeJS.ErrnoException
+    if (e.code === 'ECONNREFUSED' && e.syscall === 'querySrv') {
+      // Node's c-ares resolver can fail SRV lookups on Windows when local DNS refuses UDP/TCP 53.
+      dns.setServers(['8.8.8.8', '1.1.1.1'])
+      await mongoose.connect(env.MONGODB_URI, opts)
+    } else {
+      throw err
+    }
+  }
 
   const { host, name } = mongoose.connection
   console.log(`✅ MongoDB connected (host: ${host}, db: ${name})`)
