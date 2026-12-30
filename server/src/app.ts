@@ -6,6 +6,7 @@ import { env } from './config/env'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 import adminRouter from './modules/admin/admin.routes'
 import aiRouter from './modules/ai/ai.routes'
+import aiNotesRouter from './modules/ai-notes/ai-notes.routes'
 import authRouter from './modules/auth/auth.routes'
 import chatRouter from './modules/chat/chat.routes'
 import coursesRouter, { departmentsRouter } from './modules/courses/courses.routes'
@@ -38,6 +39,7 @@ app.use('/api/v1/users', usersRouter)
 app.use('/api/v1/resources', resourcesRouter)
 app.use('/api/v1/notifications', notificationsRouter)
 app.use('/api/v1/ai', aiRouter)
+app.use('/api/v1/ai-notes', aiNotesRouter)
 app.use('/api/v1/skill-requests', skillRequestsRouter)
 app.use('/api/v1/sessions', sessionsRouter)
 app.use('/api/v1/conversations', chatRouter)
