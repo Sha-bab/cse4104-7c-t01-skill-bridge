@@ -1,8 +1,8 @@
-import nodemailer from 'nodemailer'
+import nodemailer, { Transporter } from 'nodemailer'
 import { env } from '../config/env'
 import { AppError } from '../utils/errors'
 
-let transporter: nodemailer.Transporter | null = null
+let transporter: Transporter | null = null
 
 function getSmtpTransporter() {
   if (!transporter) {

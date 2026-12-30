@@ -96,11 +96,17 @@ export async function updateAvatar(userId: string, role: string, file: Express.M
   const key = await putFile(file.buffer, safeFileName(file.originalname), mime)
   const url = `/api/v1/users/${userId}/avatar?v=${key}`
 
-  const Model = role === 'faculty' ? FacultyProfile : Profile
-  const existing = await Model.findOne({ user_id: userId }).select('profile_picture')
+  const existing =
+    role === 'faculty'
+      ? await FacultyProfile.findOne({ user_id: userId }).select('profile_picture')
+      : await Profile.findOne({ user_id: userId }).select('profile_picture')
   const oldKey = extractAvatarKey(existing?.profile_picture)
 
-  await Model.updateOne({ user_id: userId }, { $set: { profile_picture: url } })
+  if (role === 'faculty') {
+    await FacultyProfile.updateOne({ user_id: userId }, { $set: { profile_picture: url } })
+  } else {
+    await Profile.updateOne({ user_id: userId }, { $set: { profile_picture: url } })
+  }
   if (oldKey && oldKey !== key) {
     deleteFile(oldKey).catch(() => {})
   }

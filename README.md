@@ -135,3 +135,26 @@ University students often deal with long, dense lecture PDFs and need fast, stru
 - Stream AI responses progressively (SSE) and add flashcards/spaced repetition scheduling.
 - Optional Supabase private bucket adapter (`ai-notes`) as an alternative storage backend.
 
+## Current Development Progress
+
+### Backend (`server/`) — Core Deliverable Implemented
+- **Architecture & Setup:** Modular Express + TypeScript backend (`server/src/modules/`) with Zod environment/request validation, centralized error handling, rate limiting, and `/api/v1/health`.
+- **Database (`MongoDB Atlas` + `Mongoose 8`):** 29 Mongoose models + `AiNote`, `AiCache`, `AiUsage`.
+- **Authentication & RBAC:** Student/faculty registration with university-domain checks, 6-digit email OTP verification, JWT access + rotating `httpOnly` refresh cookies, separate admin login, and role/verification guards.
+- **Administration:** Admin dashboard, institutional ID verification queue (approve/reject), user suspend/block/reinstate, course & faculty assignment, and note approval/reindexing.
+- **Academic, Skills & Profiles:** Departments, courses, skills catalogue, student offered/wanted skills, profile updates, avatar upload/streaming, and user dashboard summary.
+- **Notes & Reviews:** PDF note upload (stored in MongoDB GridFS), admin approval workflow, filtered library search, authenticated downloads, and 1–5 ratings/reviews.
+- **AI Learning Assistant (RAG + Study Notes Studio):** Grounded Q&A with citations (`/api/v1/ai/*`) plus private AI Study Notes Studio (`/api/v1/ai-notes/*`) with Gemini primary + Groq fallback, caching, daily quota, Bangla/English PDF generation, and expiring signed links.
+- **Skill Exchange, Sessions & Real-Time Chat:** Skill requests, mentor volunteering & selection, session scheduling/completion/reviews, REST + Socket.IO chat, and live in-app notifications.
+
+### Frontend (`client/`) — Integrated App
+- **Pages & Routing:** 24 pages across student/faculty and admin route trees (`/welcome`, `/login`, `/register`, `/verify-email`, `/`, `/profile`, `/users/:id`, `/notes`, `/notes/:id`, `/notes/upload`, `/my-notes`, `/ai`, `/ai/history`, `/skills`, `/skills/new`, `/skills/:id`, `/chat`, `/notifications`, `/admin`, `/admin/verifications`, `/admin/users`, `/admin/notes`, `/admin/courses`).
+- **AI Integration:** Study Notes Studio integrated inside `AiAssistant.tsx` and Private AI Notes section integrated inside `MyNotes.tsx`.
+- **API & Real-Time:** Axios client (`services/api.ts`) with in-memory access token, shared refresh-token rotation, blob PDF/avatar fetching, and Socket.IO (`context/Realtime.tsx`) for live chat and notifications.
+
+## Project Structure
+
+- `client/` — React + Vite + Tailwind CSS frontend
+- `server/` — Express + TypeScript backend (`npm run dev`, `npm run seed`, `npm run sync-indexes`)
+- `documentation/` — SRS, PRD, architecture docs, and progress reports
+
