@@ -85,3 +85,31 @@ The AI assistant uses Retrieval-Augmented Generation (RAG) to answer questions u
 | **Email** | Resend, SendGrid, or Brevo |
 | **Deployment** | Vercel/Netlify, Render/Railway, GitHub Actions. |
 
+## Current Development Progress
+
+### Backend (`server/`) — Core Deliverable Implemented
+- **Architecture & Setup:** Modular Express + TypeScript backend (`server/src/modules/`) with Zod environment/request validation, centralized error handling, rate limiting, and `/api/v1/health`.
+- **Database (`MongoDB Atlas` + `Mongoose 8`):** 29 Mongoose models defined (21 active collections for the core deliverable; 8 models prepared for later-phase features).
+- **Authentication & RBAC:** Student/faculty registration with university-domain checks, 6-digit email OTP verification, JWT access + rotating `httpOnly` refresh cookies, separate admin login, and role/verification guards.
+- **Administration:** Admin dashboard, institutional ID verification queue (approve/reject), user suspend/block/reinstate, course & faculty assignment, and note approval/reindexing.
+- **Academic, Skills & Profiles:** Departments, courses, skills catalogue, student offered/wanted skills, profile updates, avatar upload/streaming, and user dashboard summary.
+- **Notes & Reviews:** PDF note upload (stored in MongoDB GridFS), admin approval workflow, filtered library search, authenticated downloads, and 1–5 ratings/reviews.
+- **AI Learning Assistant (RAG):** PDF text extraction & chunking, Gemini embeddings + Atlas Vector Search (`note_chunk`), grounded Q&A with citations, summary/quiz generation, and private AI note threads.
+- **Skill Exchange, Sessions & Real-Time Chat:** Skill requests, mentor volunteering & selection, session scheduling/completion/reviews, REST + Socket.IO chat, and live in-app notifications.
+
+### Frontend (`client/`) — MVP Built (Step 18)
+- **Pages & Routing:** 24 pages across student/faculty and admin route trees (`/welcome`, `/login`, `/register`, `/verify-email`, `/`, `/profile`, `/users/:id`, `/notes`, `/notes/:id`, `/notes/upload`, `/my-notes`, `/ai`, `/ai/history`, `/skills`, `/skills/new`, `/skills/:id`, `/chat`, `/notifications`, `/admin`, `/admin/verifications`, `/admin/users`, `/admin/notes`, `/admin/courses`).
+- **API & Real-Time:** Axios client (`services/api.ts`) with in-memory access token, shared refresh-token rotation, blob PDF/avatar fetching, and Socket.IO (`context/Realtime.tsx`) for live chat and notifications.
+- **Quality & Testing:** TypeScript strict mode (`0` errors), Vite production build passing, and `18` automated Vitest + React Testing Library tests passing (`npm test`). See [frontend-progress.md](documentation/reports/frontend-progress.md) for details.
+
+### Remaining Work
+- Run the full end-to-end demo checklist (`documentation/frontend-demo-checklist.md`) against the live backend.
+- Complete Part 2 of the backend readiness audit with authenticated admin/student/faculty responses.
+- Configure the MongoDB Atlas Vector Search index and Gemini API key on the deployed environment.
+
+## Project Structure
+
+- `client/` — React + Vite + Tailwind CSS frontend
+- `server/` — Express + TypeScript backend (`npm run dev`, `npm run seed`, `npm run sync-indexes`)
+- `documentation/` — SRS, PRD, architecture docs, and progress reports
+
