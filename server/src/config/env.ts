@@ -27,6 +27,12 @@ const schema = z.object({
   EMBEDDING_DIM: z.coerce.number().default(768), // must equal numDimensions of the Atlas vector index
   ATLAS_VECTOR_INDEX: z.string().default("note_chunks_vector_index"),
   AI_MIN_SCORE: z.coerce.number().default(0.65), // minimum vector score to count as "found in the notes" (tune it)
+  AI_NOTES_GEMINI_MODEL: z.string().default("gemini-3.1-flash-lite"),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_CHAT_MODEL: z.string().default("openai/gpt-oss-20b"),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).default(30),
+  AI_SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(60).default(600),
+  BANGLA_FONT_PATH: z.string().optional(),
 
   // Comma-separated, e.g. "student.xyz.edu.bd,xyz.edu.bd". Empty = allow any (dev only).
   ALLOWED_EMAIL_DOMAINS: z.string().default(""),
