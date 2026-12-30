@@ -223,3 +223,20 @@ export {
   type IModerationActionDocument,
   type ModerationActionType,
 } from './ModerationAction.model'
+
+export {
+  AI_DETAIL_LEVELS,
+  AI_LANGUAGES,
+  AI_NOTE_CONTENT_TYPES,
+  AI_NOTE_SOURCE_TYPES,
+  AiNote,
+  type AiDetailLevel,
+  type AiLanguage,
+  type AiNoteContentType,
+  type AiNoteSourceType,
+  type IAiNote,
+  type IAiNoteDocument,
+} from './AiNote.model'
+
+export { AiCache, type IAiCache, type IAiCacheDocument } from './AiCache.model'
+export { AiUsage, type IAiUsage, type IAiUsageDocument } from './AiUsage.model'
