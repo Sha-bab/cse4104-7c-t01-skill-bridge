@@ -10,7 +10,7 @@ type StudioTab = 'notes' | 'summary' | 'explain' | 'quiz';
 
 interface Section { heading: string; content: string; }
 interface QuizQuestion { question: string; options: string[]; answerIndex: number; explanation: string; }
-interface MySourceNote { id: string; title: string; approval_status: string; }
+interface MySourceNote { id: string; kind?: 'resource' | 'ai_note'; title: string; approval_status: string; }
 interface Quota { day: string; used: number; limit: number; remaining: number; }
 
 const SAMPLE_NOTE = `# Database Normalization
@@ -419,6 +419,8 @@ export default function AiStudyStudio() {
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [mySources, setMySources] = useState<MySourceNote[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [sourcesError, setSourcesError] = useState('');
   const [pickedSourceId, setPickedSourceId] = useState('');
   const [sections, setSections] = useState<Section[]>([]);
   const [sectionIndex, setSectionIndex] = useState(0);
@@ -434,6 +436,7 @@ export default function AiStudyStudio() {
   const [quota, setQuota] = useState<Quota | null>(null);
   const [badge, setBadge] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [tipIndex, setTipIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -444,6 +447,7 @@ export default function AiStudyStudio() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastPreparedTextRef = useRef<string>('');
 
   useEffect(() => {
     return () => {
@@ -453,10 +457,19 @@ export default function AiStudyStudio() {
     };
   }, []);
 
+  const loadSources = useCallback(() => {
+    setSourcesLoading(true);
+    setSourcesError('');
+    api.get('/ai-notes/my-sources')
+      .then((r) => setMySources(r.data.data ?? []))
+      .catch((e) => setSourcesError(errorText(e)))
+      .finally(() => setSourcesLoading(false));
+  }, []);
+
   const loadMeta = useCallback(() => {
     api.get('/ai-notes/quota').then((r) => setQuota(r.data.data)).catch(() => {});
-    api.get('/ai-notes/my-sources').then((r) => setMySources(r.data.data)).catch(() => {});
-  }, []);
+    loadSources();
+  }, [loadSources]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
@@ -488,8 +501,72 @@ export default function AiStudyStudio() {
     ]);
     setSectionIndex(0);
     setExplainBySection({});
+    lastPreparedTextRef.current = SAMPLE_NOTE.trim();
     setError('');
     setNotice('Sample note loaded! Click any AI study tool below to try it.');
+  };
+
+  const applyExtracted = (d: {
+    title: string;
+    source_text: string;
+    source_type: 'pdf' | 'txt' | 'paste' | 'my_note';
+    source_resource_id?: string;
+    sections?: Section[];
+  }) => {
+    setTitle(d.title);
+    setSourceText(d.source_text);
+    setSourceType(d.source_type);
+    setSourceResourceId(d.source_resource_id);
+    setSections(d.sections ?? []);
+    setSectionIndex(0);
+    setExplainBySection({});
+    lastPreparedTextRef.current = d.source_text.trim();
+  };
+
+  const extractUploadedFile = async (selected: File) => {
+    setError(''); setNotice(''); setSavedSuccess(false);
+    if (selected.size > 5 * 1024 * 1024) {
+      setError('File must be 5 MB or less.');
+      return;
+    }
+    setFile(selected);
+    const defaultTitle = selected.name.replace(/\.(pdf|txt)$/i, '');
+    setTitle(defaultTitle);
+    setPreparing(true);
+    try {
+      const form = new FormData();
+      form.append('file', selected);
+      if (defaultTitle) form.append('title', defaultTitle);
+      const res = await api.post('/ai-notes/extract', form);
+      applyExtracted(res.data.data);
+    } catch (e) {
+      setFile(null);
+      setError(errorText(e));
+    } finally {
+      setPreparing(false);
+    }
+  };
+
+  const extractMyNote = async (val: string) => {
+    setPickedSourceId(val);
+    if (!val) return;
+    const picked = mySources.find((s) => `${s.kind ?? 'resource'}:${s.id}` === val);
+    if (!picked) return;
+    setError(''); setNotice(''); setSavedSuccess(false);
+    setTitle(picked.title);
+    setPreparing(true);
+    try {
+      const payload =
+        picked.kind === 'ai_note'
+          ? { source_ai_note_id: picked.id }
+          : { source_resource_id: picked.id };
+      const res = await api.post('/ai-notes/extract', payload);
+      applyExtracted(res.data.data);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setPreparing(false);
+    }
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -497,44 +574,7 @@ export default function AiStudyStudio() {
     setDragActive(false);
     const dropped = e.dataTransfer.files?.[0];
     if (!dropped) return;
-    setFile(dropped);
-    if (!title || title === 'Study Notes') {
-      setTitle(dropped.name.replace(/\.(pdf|txt)$/i, ''));
-    }
-  };
-
-  const extractSource = async () => {
-    setBusy(true); setError(''); setNotice(''); setSavedSuccess(false);
-    try {
-      let res;
-      if (sourceMode === 'upload') {
-        if (!file) throw new Error('Select a PDF or .txt file (max 5 MB).');
-        if (file.size > 5 * 1024 * 1024) throw new Error('File must be 5 MB or less.');
-        const form = new FormData();
-        form.append('file', file);
-        if (title.trim()) form.append('title', title.trim());
-        res = await api.post('/ai-notes/extract', form);
-      } else if (sourceMode === 'my_note') {
-        if (!pickedSourceId) throw new Error('Select one of your uploaded notes.');
-        res = await api.post('/ai-notes/extract', { source_resource_id: pickedSourceId });
-      } else {
-        if (sourceText.trim().length < 20) throw new Error('Paste at least 20 characters of study material.');
-        res = await api.post('/ai-notes/extract', { source_text: sourceText, title: title.trim() || 'Pasted Notes' });
-      }
-      const d = res.data.data;
-      setTitle(d.title);
-      setSourceText(d.source_text);
-      setSourceType(d.source_type);
-      setSourceResourceId(d.source_resource_id);
-      setSections(d.sections ?? []);
-      setSectionIndex(0);
-      setExplainBySection({});
-      setNotice(`Ready! Loaded "${d.title}" (${d.sections?.length ?? 0} section${(d.sections?.length ?? 0) === 1 ? '' : 's'}).`);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
+    void extractUploadedFile(dropped);
   };
 
   const runAction = async (nextTab: StudioTab, forceExplainIdx?: number) => {
@@ -546,16 +586,30 @@ export default function AiStudyStudio() {
     }
     setBusy(true);
     try {
+      let activeText = sourceText;
+      let activeSections = sections;
+
+      // Auto-split pasted text seamlessly on first use (no extra button required)
+      if (sourceMode === 'paste' && (lastPreparedTextRef.current !== sourceText.trim() || sections.length === 0)) {
+        const extracted = (await api.post('/ai-notes/extract', {
+          source_text: sourceText,
+          title: title.trim() || 'Pasted Notes',
+        })).data.data;
+        applyExtracted(extracted);
+        activeText = extracted.source_text;
+        activeSections = extracted.sections ?? [];
+      }
+
       if (nextTab === 'notes') {
-        const d = (await api.post('/ai-notes/study-notes', { source_text: sourceText, language, detail_level: detailLevel })).data.data;
+        const d = (await api.post('/ai-notes/study-notes', { source_text: activeText, language, detail_level: detailLevel })).data.data;
         setNotesOutput(d.result); setQuota(d.quota);
         setBadge(`${d.cached ? 'Instant (cached)' : 'Freshly generated'} · ${d.provider}`);
       } else if (nextTab === 'summary') {
-        const d = (await api.post('/ai-notes/summarize', { source_text: sourceText, language, detail_level: detailLevel })).data.data;
+        const d = (await api.post('/ai-notes/summarize', { source_text: activeText, language, detail_level: detailLevel })).data.data;
         setSummaryOutput(d.result); setQuota(d.quota);
         setBadge(`${d.cached ? 'Instant (cached)' : 'Freshly generated'} · ${d.provider}`);
       } else if (nextTab === 'explain') {
-        const current = sections[idxToUse] ?? { heading: 'Section 1', content: sourceText };
+        const current = activeSections[idxToUse] ?? { heading: 'Section 1', content: activeText };
         const d = (await api.post('/ai-notes/explain', {
           section_title: current.heading,
           section_text: current.content,
@@ -567,7 +621,7 @@ export default function AiStudyStudio() {
         setQuota(d.quota);
         setBadge(`${current.heading} · ${d.cached ? 'Cached' : 'Fresh'} · ${d.provider}`);
       } else if (nextTab === 'quiz') {
-        const d = (await api.post('/ai-notes/quiz', { source_text: sourceText, language, detail_level: detailLevel })).data.data;
+        const d = (await api.post('/ai-notes/quiz', { source_text: activeText, language, detail_level: detailLevel })).data.data;
         setQuizQuestions(d.questions);
         setQuizSeed((s) => s + 1);
         setQuota(d.quota);
@@ -638,6 +692,7 @@ export default function AiStudyStudio() {
       });
       setSavedSuccess(true);
       setNotice('Saved private PDF to My notes → AI notes.');
+      loadSources();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -693,7 +748,7 @@ export default function AiStudyStudio() {
               <button
                 key={m}
                 type="button"
-                onClick={() => setSourceMode(m)}
+                onClick={() => { setSourceMode(m); if (m === 'my_note') loadSources(); }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   sourceMode === m ? 'bg-white text-bridge-deep shadow-sm' : 'text-ink-soft hover:text-ink'
                 }`}
@@ -748,9 +803,13 @@ export default function AiStudyStudio() {
             onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
-            onClick={() => fileInputRef.current?.click()}
-            className={`cursor-pointer rounded-card border-2 border-dashed p-6 text-center transition ${
-              dragActive ? 'border-bridge bg-bridge-mist' : 'border-blush-border bg-blush-page/70 hover:border-bridge/60'
+            onClick={() => !preparing && fileInputRef.current?.click()}
+            className={`cursor-pointer rounded-card border-2 border-dashed p-5 text-center transition ${
+              dragActive
+                ? 'border-bridge bg-bridge-mist'
+                : file && !preparing && sections.length > 0
+                  ? 'border-emerald-300 bg-emerald-50/40 hover:border-emerald-400'
+                  : 'border-blush-border bg-blush-page/70 hover:border-bridge/60'
             }`}
           >
             <input
@@ -760,29 +819,119 @@ export default function AiStudyStudio() {
               accept=".pdf,.txt,application/pdf,text/plain"
               onChange={(e) => {
                 const picked = e.target.files?.[0] ?? null;
-                setFile(picked);
-                if (picked && (!title || title === 'Study Notes')) {
-                  setTitle(picked.name.replace(/\.(pdf|txt)$/i, ''));
-                }
+                if (picked) void extractUploadedFile(picked);
+                e.target.value = '';
               }}
             />
-            <Icon name="cloud_upload" className="!text-4xl text-bridge-deep" />
-            <p className="mt-2 font-semibold text-ink">
-              {file ? file.name : 'Drop a PDF or .txt here, or click to browse'}
-            </p>
-            <p className="mt-0.5 text-xs text-ink-soft">
-              {file ? `${(file.size / 1024).toFixed(1)} KB selected` : 'Max 5 MB · Stays 100% private'}
-            </p>
+            {preparing ? (
+              <div className="flex flex-col items-center gap-1.5 py-1">
+                <span className="h-6 w-6 animate-spin rounded-full border-2 border-bridge-mist border-t-bridge-deep" />
+                <p className="text-sm font-semibold text-bridge-deep">Reading {file?.name ?? 'file'}…</p>
+                <p className="text-xs text-ink-soft">Extracting text automatically</p>
+              </div>
+            ) : file && sections.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-left">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-btn bg-emerald-100 text-emerald-700">
+                    <Icon name="check_circle" />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-ink">{file.name}</p>
+                    <p className="text-xs text-ink-soft">
+                      {(file.size / 1024).toFixed(1)} KB · {wordCount.toLocaleString()} words · {sections.length} section{sections.length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-btn border border-blush-border bg-white px-3 py-1.5 text-xs font-semibold text-bridge-deep">
+                  Replace file
+                </span>
+              </div>
+            ) : (
+              <>
+                <Icon name="cloud_upload" className="!text-4xl text-bridge-deep" />
+                <p className="mt-2 font-semibold text-ink">Drop a PDF or .txt here, or click to browse</p>
+                <p className="mt-0.5 text-xs text-ink-soft">Max 5 MB · Automatically ready for AI · 100% private</p>
+              </>
+            )}
           </div>
         )}
 
         {sourceMode === 'my_note' && (
-          <select className="input !mt-0" value={pickedSourceId} onChange={(e) => setPickedSourceId(e.target.value)}>
-            <option value="">Choose one of your uploaded notes (read-only)…</option>
-            {mySources.map((s) => (
-              <option key={s.id} value={s.id}>{s.title} ({s.approval_status})</option>
-            ))}
-          </select>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="input !mt-0 flex-1"
+                value={pickedSourceId}
+                disabled={sourcesLoading || preparing || mySources.length === 0}
+                onChange={(e) => void extractMyNote(e.target.value)}
+              >
+                <option value="">
+                  {sourcesLoading
+                    ? 'Loading your notes…'
+                    : mySources.length === 0
+                      ? 'No uploaded notes or saved AI notes yet'
+                      : 'Choose one of your notes (read-only)…'}
+                </option>
+                {mySources.some((s) => s.kind !== 'ai_note') && (
+                  <optgroup label="My uploaded notes">
+                    {mySources
+                      .filter((s) => s.kind !== 'ai_note')
+                      .map((s) => (
+                        <option key={`res:${s.id}`} value={`resource:${s.id}`}>
+                          {s.title} ({s.approval_status})
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+                {mySources.some((s) => s.kind === 'ai_note') && (
+                  <optgroup label="My saved AI notes">
+                    {mySources
+                      .filter((s) => s.kind === 'ai_note')
+                      .map((s) => (
+                        <option key={`ai:${s.id}`} value={`ai_note:${s.id}`}>
+                          {s.title} ({s.approval_status})
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+              </select>
+              <button
+                type="button"
+                className="btn-outline !py-2 text-xs"
+                disabled={sourcesLoading}
+                onClick={loadSources}
+                title="Refresh my notes list"
+              >
+                <Icon name="refresh" className="!text-base" />
+              </button>
+            </div>
+            {preparing && (
+              <p className="flex items-center gap-2 text-xs font-medium text-bridge-deep">
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-bridge-mist border-t-bridge-deep" />
+                Loading note…
+              </p>
+            )}
+            {!preparing && pickedSourceId && sections.length > 0 && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <Icon name="check_circle" className="!text-sm" />
+                Ready · {wordCount.toLocaleString()} words · {sections.length} section{sections.length === 1 ? '' : 's'}
+              </p>
+            )}
+            {sourcesError && <p className="text-xs text-danger">{sourcesError}</p>}
+            {!sourcesLoading && mySources.length === 0 && !sourcesError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-blush-border bg-blush-page/70 px-3.5 py-2.5 text-xs text-ink-soft">
+                <span>You haven&rsquo;t uploaded any course notes or saved any AI PDFs yet.</span>
+                <div className="flex gap-2">
+                  <button type="button" className="font-semibold text-orchid-deep underline" onClick={() => setSourceMode('upload')}>
+                    Upload PDF / .txt
+                  </button>
+                  <Link className="font-semibold text-bridge-deep underline" to="/notes/upload">
+                    Upload course note
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {sourceMode === 'paste' && (
@@ -807,17 +956,6 @@ export default function AiStudyStudio() {
             </div>
           </div>
         )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button className="btn inline-flex items-center gap-2" disabled={busy} onClick={() => void extractSource()}>
-            <Icon name="auto_fix_high" /> {busy ? 'Processing…' : 'Prepare & split sections'}
-          </button>
-          {sections.length > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <Icon name="check_circle" className="!text-sm" /> {sections.length} section{sections.length === 1 ? '' : 's'} ready
-            </span>
-          )}
-        </div>
       </div>}
 
       {/* Step 2: Action cards */}

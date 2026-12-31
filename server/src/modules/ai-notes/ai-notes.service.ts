@@ -203,7 +203,12 @@ async function writeCache(params: {
  */
 export async function extractSourceText(
   userId: string,
-  input: { source_text?: string; source_resource_id?: string; title?: string },
+  input: {
+    source_text?: string
+    source_resource_id?: string
+    source_ai_note_id?: string
+    title?: string
+  },
   file?: Express.Multer.File,
 ) {
   let text = ''
@@ -266,6 +271,29 @@ export async function extractSourceText(
     if (!text || text.trim().length < 20) {
       throw invalidState(
         'No readable text found in this PDF. Scanned/image-only PDFs are not supported.',
+      )
+    }
+  } else if (input.source_ai_note_id) {
+    assertId(input.source_ai_note_id, 'AI note')
+    const aiNote = await AiNote.findOne({
+      _id: input.source_ai_note_id,
+      owner_id: userId,
+    })
+      .select('+storage_key')
+      .lean()
+    if (!aiNote) {
+      throw notFound('AI note not found or you do not own this note.')
+    }
+    if (!aiNote.storage_key) {
+      throw invalidState('This AI note does not have a readable PDF attached.')
+    }
+    sourceType = 'my_note'
+    title = aiNote.title
+    const buffer = await readStreamToBuffer(openFile(aiNote.storage_key))
+    text = await extractPdfText(buffer)
+    if (!text || text.trim().length < 20) {
+      throw invalidState(
+        'No readable text found in this AI note PDF.',
       )
     }
   } else if (input.source_text) {
@@ -552,18 +580,36 @@ export async function getOwnedAiNote(userId: string, noteId: string) {
 }
 
 export async function getMySourceNotes(userId: string) {
-  // Read-only list of the user's own uploaded PDFs so they can pick one in AI Assistant
-  const rows = await Resource.find({ uploader_id: userId })
-    .select('title course_id approval_status created_at')
-    .sort({ created_at: -1 })
-    .limit(50)
-    .lean()
-  return rows.map((r) => ({
-    id: String(r._id),
-    title: r.title,
-    approval_status: r.approval_status,
-    created_at: r.created_at,
-  }))
+  // Read-only list of BOTH the user's own uploaded course PDFs and their private saved AI note PDFs
+  const [resources, aiNotes] = await Promise.all([
+    Resource.find({ uploader_id: userId })
+      .select('title course_id approval_status created_at')
+      .sort({ created_at: -1 })
+      .limit(50)
+      .lean(),
+    AiNote.find({ owner_id: userId })
+      .select('title content_type language created_at')
+      .sort({ created_at: -1 })
+      .limit(50)
+      .lean(),
+  ])
+
+  return [
+    ...resources.map((r) => ({
+      id: String(r._id),
+      kind: 'resource' as const,
+      title: r.title,
+      approval_status: r.approval_status,
+      created_at: r.created_at,
+    })),
+    ...aiNotes.map((n) => ({
+      id: String(n._id),
+      kind: 'ai_note' as const,
+      title: n.title,
+      approval_status: `ai ${n.content_type}`,
+      created_at: n.created_at,
+    })),
+  ]
 }
 
 export async function createExpiringLink(
