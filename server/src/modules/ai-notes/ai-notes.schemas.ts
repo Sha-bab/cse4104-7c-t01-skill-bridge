@@ -21,6 +21,7 @@ export const aiOptionsSchema = z.object({
 export const extractSourceSchema = z.object({
   source_text: sourceTextSchema.optional(),
   source_resource_id: objectId.optional(),
+  source_ai_note_id: objectId.optional(),
   title: z.string().trim().min(1).max(200).optional(),
 })
 

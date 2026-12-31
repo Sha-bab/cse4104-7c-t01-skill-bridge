@@ -10,7 +10,7 @@ type StudioTab = 'notes' | 'summary' | 'explain' | 'quiz';
 
 interface Section { heading: string; content: string; }
 interface QuizQuestion { question: string; options: string[]; answerIndex: number; explanation: string; }
-interface MySourceNote { id: string; title: string; approval_status: string; }
+interface MySourceNote { id: string; kind?: 'resource' | 'ai_note'; title: string; approval_status: string; }
 interface Quota { day: string; used: number; limit: number; remaining: number; }
 
 const SAMPLE_NOTE = `# Database Normalization
@@ -419,6 +419,8 @@ export default function AiStudyStudio() {
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [mySources, setMySources] = useState<MySourceNote[]>([]);
+  const [sourcesLoading, setSourcesLoading] = useState(false);
+  const [sourcesError, setSourcesError] = useState('');
   const [pickedSourceId, setPickedSourceId] = useState('');
   const [sections, setSections] = useState<Section[]>([]);
   const [sectionIndex, setSectionIndex] = useState(0);
@@ -453,10 +455,19 @@ export default function AiStudyStudio() {
     };
   }, []);
 
+  const loadSources = useCallback(() => {
+    setSourcesLoading(true);
+    setSourcesError('');
+    api.get('/ai-notes/my-sources')
+      .then((r) => setMySources(r.data.data ?? []))
+      .catch((e) => setSourcesError(errorText(e)))
+      .finally(() => setSourcesLoading(false));
+  }, []);
+
   const loadMeta = useCallback(() => {
     api.get('/ai-notes/quota').then((r) => setQuota(r.data.data)).catch(() => {});
-    api.get('/ai-notes/my-sources').then((r) => setMySources(r.data.data)).catch(() => {});
-  }, []);
+    loadSources();
+  }, [loadSources]);
 
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
@@ -515,8 +526,14 @@ export default function AiStudyStudio() {
         if (title.trim()) form.append('title', title.trim());
         res = await api.post('/ai-notes/extract', form);
       } else if (sourceMode === 'my_note') {
-        if (!pickedSourceId) throw new Error('Select one of your uploaded notes.');
-        res = await api.post('/ai-notes/extract', { source_resource_id: pickedSourceId });
+        if (!pickedSourceId) throw new Error('Select one of your notes from the list.');
+        const picked = mySources.find((s) => `${s.kind ?? 'resource'}:${s.id}` === pickedSourceId);
+        if (!picked) throw new Error('Selected note could not be found. Please refresh the list.');
+        const payload =
+          picked.kind === 'ai_note'
+            ? { source_ai_note_id: picked.id }
+            : { source_resource_id: picked.id };
+        res = await api.post('/ai-notes/extract', payload);
       } else {
         if (sourceText.trim().length < 20) throw new Error('Paste at least 20 characters of study material.');
         res = await api.post('/ai-notes/extract', { source_text: sourceText, title: title.trim() || 'Pasted Notes' });
@@ -638,6 +655,7 @@ export default function AiStudyStudio() {
       });
       setSavedSuccess(true);
       setNotice('Saved private PDF to My notes → AI notes.');
+      loadSources();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -693,7 +711,7 @@ export default function AiStudyStudio() {
               <button
                 key={m}
                 type="button"
-                onClick={() => setSourceMode(m)}
+                onClick={() => { setSourceMode(m); if (m === 'my_note') loadSources(); }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   sourceMode === m ? 'bg-white text-bridge-deep shadow-sm' : 'text-ink-soft hover:text-ink'
                 }`}
@@ -777,12 +795,74 @@ export default function AiStudyStudio() {
         )}
 
         {sourceMode === 'my_note' && (
-          <select className="input !mt-0" value={pickedSourceId} onChange={(e) => setPickedSourceId(e.target.value)}>
-            <option value="">Choose one of your uploaded notes (read-only)…</option>
-            {mySources.map((s) => (
-              <option key={s.id} value={s.id}>{s.title} ({s.approval_status})</option>
-            ))}
-          </select>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="input !mt-0 flex-1"
+                value={pickedSourceId}
+                disabled={sourcesLoading || mySources.length === 0}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPickedSourceId(val);
+                  const found = mySources.find((s) => `${s.kind ?? 'resource'}:${s.id}` === val);
+                  if (found) setTitle(found.title);
+                }}
+              >
+                <option value="">
+                  {sourcesLoading
+                    ? 'Loading your notes…'
+                    : mySources.length === 0
+                      ? 'No uploaded notes or saved AI notes yet'
+                      : 'Choose one of your notes (read-only)…'}
+                </option>
+                {mySources.some((s) => s.kind !== 'ai_note') && (
+                  <optgroup label="My uploaded notes">
+                    {mySources
+                      .filter((s) => s.kind !== 'ai_note')
+                      .map((s) => (
+                        <option key={`res:${s.id}`} value={`resource:${s.id}`}>
+                          {s.title} ({s.approval_status})
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+                {mySources.some((s) => s.kind === 'ai_note') && (
+                  <optgroup label="My saved AI notes">
+                    {mySources
+                      .filter((s) => s.kind === 'ai_note')
+                      .map((s) => (
+                        <option key={`ai:${s.id}`} value={`ai_note:${s.id}`}>
+                          {s.title} ({s.approval_status})
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+              </select>
+              <button
+                type="button"
+                className="btn-outline !py-2 text-xs"
+                disabled={sourcesLoading}
+                onClick={loadSources}
+                title="Refresh my notes list"
+              >
+                <Icon name="refresh" className="!text-base" />
+              </button>
+            </div>
+            {sourcesError && <p className="text-xs text-danger">{sourcesError}</p>}
+            {!sourcesLoading && mySources.length === 0 && !sourcesError && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-blush-border bg-blush-page/70 px-3.5 py-2.5 text-xs text-ink-soft">
+                <span>You haven&rsquo;t uploaded any course notes or saved any AI PDFs yet.</span>
+                <div className="flex gap-2">
+                  <button type="button" className="font-semibold text-orchid-deep underline" onClick={() => setSourceMode('upload')}>
+                    Upload PDF / .txt
+                  </button>
+                  <Link className="font-semibold text-bridge-deep underline" to="/notes/upload">
+                    Upload course note
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {sourceMode === 'paste' && (
