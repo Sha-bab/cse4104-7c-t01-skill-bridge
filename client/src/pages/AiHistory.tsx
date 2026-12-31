@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText } from '../services/api';
+import { PageHeader } from '../components/ui';
 import { Quiz } from './AiAssistant';
 
 const typeLabel: Record<string, string> = { ask: 'Questions', qa: 'Questions', summary: 'Summary', quiz: 'Quiz' };
@@ -38,7 +39,13 @@ export default function AiHistory() {
   };
   return (
     <section className="space-y-4">
-      <div className="flex items-center justify-between"><h1>AI history</h1><Link className="btn-outline no-underline" to="/ai">Back to assistant</Link></div>
+      <PageHeader title="AI study assistant" sub="View or delete your past RAG Q&A conversations, summaries, and quizzes.">
+        <div className="flex flex-wrap gap-2">
+          <Link className="btn-outline no-underline" to="/ai">Study notes studio</Link>
+          <Link className="btn-outline no-underline" to="/ai?view=rag">RAG Q&amp;A</Link>
+          <span className="btn cursor-default">History</span>
+        </div>
+      </PageHeader>
       {error && <p role="alert" className="error">{error}</p>}
       {rows?.length === 0 && <p className="card">Nothing yet. Ask a question or generate a summary and it will show up here.</p>}
       <div className="grid gap-4 md:grid-cols-[18rem_1fr]">

@@ -66,8 +66,20 @@ export default function AiAssistant() {
   const [count, setCount] = useState(5);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [view, setView] = useState<'rag' | 'studio'>('studio');
+  const [view, setView] = useState<'rag' | 'studio'>(() =>
+    params.get('view') === 'rag' || params.get('resource') ? 'rag' : 'studio',
+  );
   const end = useRef<HTMLDivElement>(null);
+
+  const openStudio = () => { setSource(null); setView('studio'); setError(''); };
+  const openRag = () => { setView('rag'); setError(''); };
+  const navTabs = (
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={view === 'studio' ? 'btn' : 'btn-outline'} onClick={openStudio}>Study notes studio</button>
+      <button type="button" className={view === 'rag' ? 'btn' : 'btn-outline'} onClick={openRag}>RAG Q&amp;A</button>
+      <Link className="btn-outline no-underline" to="/ai/history">History</Link>
+    </div>
+  );
 
   const loadPrivates = () => api.get('/ai/interactions', { params: { limit: 50 } })
     .then((r) => setPrivates(r.data.data.filter((x: any) => x.source_type === 'private_upload'))).catch(() => {});
@@ -105,11 +117,7 @@ export default function AiAssistant() {
   if (!source) return (
     <section className="space-y-6">
       <PageHeader title="AI study assistant" sub="Ask questions about a note and get answers with sources, or turn notes into structured study guides, summaries, explanations, and quizzes.">
-        <div className="flex flex-wrap gap-2">
-          <button className={view === 'studio' ? 'btn' : 'btn-outline'} onClick={() => setView('studio')}>Study notes studio</button>
-          <button className={view === 'rag' ? 'btn' : 'btn-outline'} onClick={() => setView('rag')}>RAG Q&amp;A</button>
-          <Link className="btn-outline no-underline" to="/ai/history">History</Link>
-        </div>
+        {navTabs}
       </PageHeader>
       {view === 'studio' ? <AiStudyStudio /> : (<>
       {error && <p role="alert" className="error">{error}</p>}
@@ -147,7 +155,9 @@ export default function AiAssistant() {
 
   return (
     <section className="space-y-4">
-      <PageHeader title="AI study assistant"><Link className="btn-outline no-underline" to="/ai/history">History</Link></PageHeader>
+      <PageHeader title="AI study assistant" sub="Ask questions about a note and get answers with sources, or turn notes into structured study guides, summaries, explanations, and quizzes.">
+        {navTabs}
+      </PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-12">
         <aside className="card space-y-4 lg:col-span-4">
           <div className="space-y-1"><p className="text-xs uppercase tracking-wider text-ink-soft">Source</p>
