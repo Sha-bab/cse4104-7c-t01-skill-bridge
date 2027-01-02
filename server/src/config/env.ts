@@ -39,6 +39,12 @@ const schema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().default(20),
   STORAGE_PROVIDER: z.enum(STORAGE_PROVIDERS).default("gridfs"),
   STORAGE_BUCKET_NAME: z.string().min(1).default("uploads"),
+  // S3-compatible object storage (Cloudflare R2 10 GB free / Backblaze B2 10 GB free / AWS S3)
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);
