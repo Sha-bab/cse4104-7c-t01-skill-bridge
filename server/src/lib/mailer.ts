@@ -1,8 +1,37 @@
+import nodemailer, { Transporter } from 'nodemailer'
 import { env } from '../config/env'
 import { AppError } from '../utils/errors'
 
-// Without RESEND_API_KEY the email is printed to the server console (development).
+let transporter: Transporter | null = null
+
+function getSmtpTransporter() {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      secure: env.SMTP_PORT === 465,
+      auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
+    })
+  }
+  return transporter
+}
+
+// Priority: SMTP (e.g. Gmail App Password) -> Resend -> console log (development).
 export async function sendMail(opts: { to: string; subject: string; text: string }) {
+  if (env.SMTP_USER && env.SMTP_PASS) {
+    try {
+      await getSmtpTransporter().sendMail({
+        from: env.EMAIL_FROM || env.SMTP_USER,
+        to: opts.to,
+        subject: opts.subject,
+        text: opts.text,
+      })
+      return
+    } catch (err) {
+      console.error('[MAILER SMTP ERROR]', err)
+      throw new AppError(502, 'EMAIL_FAILED', 'Could not send email. Try again later.')
+    }
+  }
   if (!env.RESEND_API_KEY) {
     console.log(`\n[DEV EMAIL] to: ${opts.to}\nsubject: ${opts.subject}\n${opts.text}\n`)
     return

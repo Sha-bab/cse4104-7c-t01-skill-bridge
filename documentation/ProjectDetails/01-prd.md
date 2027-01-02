@@ -45,7 +45,7 @@ Skill Bridge is a **campus-only web platform** for university students and facul
 | Profile | View/edit name, bio, photo, semester/section; skills offered/wanted; public profile (no email/ID) |
 | Notes | **PDF only**; upload → pending → approve/reject (+reason); browse/search/filter; download; 1–5 rating + review; "My notes" with status |
 | AI | Private PDF upload; Q&A with citations; summary + easy explanation; MCQ quiz; "not found" path; history |
-| Skill exchange | Public skill request; volunteers; learner selects mentor; propose/confirm session (online pasted link or in-person); text chat; mark complete; learner reviews mentor |
+| Skill exchange | Public skill request; volunteers; learner selects mentor; schedule session directly (online pasted link or in-person); text chat; mark complete; learner reviews mentor |
 | Admin | Dashboard counts; ID verification queue; note approval queue; users list + suspend/block/reinstate; courses + teachers |
 | System | In-app notifications; role-based access; deployed and demo-ready |
 
@@ -79,7 +79,7 @@ Listed in suggested **revival order** (first = cheapest/most valuable if time re
 7. Student opens AI assistant → asks a question about the note → gets an answer **with a citation**; asks something not in the note → gets "not found".
 8. Student generates a summary and a quiz from the note.
 9. Student A posts a public skill request → Student B volunteers → A selects B.
-10. A and B chat, agree a time, B proposes a session with a pasted meeting link → A confirms → one marks complete → A reviews B.
+10. A and B chat, agree a time, either schedules a session with a pasted meeting link → either marks complete → A reviews B.
 11. Admin suspends a user → login shows the reason.
 
 ## 7. Success criteria

@@ -3,6 +3,7 @@ import mongoose, { Document, Model, Schema, Types } from 'mongoose'
 export interface IFacultyProfile {
   user_id: Types.ObjectId
   department_id?: Types.ObjectId
+  profile_picture?: string
   expertise?: string
   achievements?: string
   created_at: Date
@@ -23,6 +24,10 @@ const facultyProfileSchema = new Schema<IFacultyProfileDocument>(
       type: Schema.Types.ObjectId,
       ref: 'Department',
       index: true,
+    },
+    profile_picture: {
+      type: String,
+      trim: true,
     },
     expertise: {
       type: String,
