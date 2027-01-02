@@ -179,16 +179,28 @@ export async function ask(userId: string, input: SourceInput & { question: strin
   const src = await resolveSource(userId, input, false)
   const hits = await retrieve(input.question, src.vectorFilter)
 
-  let payload: { answer: string; grounded: boolean; citations: ReturnType<typeof toCitation>[] }
+  let payload: {
+    answer: string
+    grounded: boolean
+    takeaway?: string
+    follow_ups?: string[]
+    citations: ReturnType<typeof toCitation>[]
+  }
   if (hits.length === 0) {
-    payload = { answer: NOT_FOUND_MESSAGE, grounded: false, citations: [] } // no LLM call (BR-AI02)
+    payload = { answer: NOT_FOUND_MESSAGE, grounded: false, citations: [], follow_ups: [] } // no LLM call (BR-AI02)
   } else {
     const r = await generateValidated(QA_SYSTEM, buildQaPrompt(input.question, hits), qaSchema)
     if (!r.found) {
-      payload = { answer: NOT_FOUND_MESSAGE, grounded: false, citations: [] }
+      payload = { answer: NOT_FOUND_MESSAGE, grounded: false, citations: [], follow_ups: [] }
     } else {
       const used = [...new Set(r.sources)].filter((n) => n >= 1 && n <= hits.length).map((n) => hits[n - 1])
-      payload = { answer: r.answer, grounded: true, citations: (used.length ? used : hits).map(toCitation) }
+      payload = {
+        answer: r.answer,
+        grounded: true,
+        takeaway: r.takeaway?.trim() || undefined,
+        follow_ups: (r.follow_ups ?? []).filter((f) => f.trim().length > 0).slice(0, 3),
+        citations: (used.length ? used : hits).map(toCitation),
+      }
     }
   }
 
@@ -196,7 +208,12 @@ export async function ask(userId: string, input: SourceInput & { question: strin
   await AIOutput.create({
     interaction_id: interactionId,
     prompt: input.question,
-    generated_response: JSON.stringify({ answer: payload.answer, grounded: payload.grounded }),
+    generated_response: JSON.stringify({
+      answer: payload.answer,
+      grounded: payload.grounded,
+      ...(payload.takeaway ? { takeaway: payload.takeaway } : {}),
+      ...(payload.follow_ups?.length ? { follow_ups: payload.follow_ups } : {}),
+    }),
     output_type: 'qa',
     citations: payload.citations.map((c) => JSON.stringify(c)),
   })

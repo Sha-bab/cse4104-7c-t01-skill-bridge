@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, errorText } from '../services/api';
 import { Chip, courseOf, Icon, PageHeader } from '../components/ui';
@@ -6,11 +6,191 @@ import AiStudyStudio from '../components/AiStudyStudio';
 
 type Source = { source_type: 'approved_resource' | 'private_upload'; resource_id?: string; interaction_id?: string; title?: string };
 type Cite = { chunk_id: string; title: string; section?: number; snippet: string };
-type Msg = { q: string; a: string; grounded: boolean; citations: Cite[] };
+type Msg = { q: string; a: string; grounded: boolean; takeaway?: string; follow_ups?: string[]; citations: Cite[] };
 type Question = { question: string; options: { key: string; text: string }[]; correct_key: string; explanation: string };
 
 const aiBtn = 'inline-flex items-center gap-2 rounded-btn bg-orchid-mist px-3.5 py-2 font-semibold text-orchid-deep hover:bg-orchid hover:text-ink disabled:opacity-60';
 const Avatar = () => <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orchid text-ink"><Icon name="auto_awesome" className="!text-base" /></span>;
+
+function renderInlineMd(text: string): ReactNode[] {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((tok, i) => {
+    if (tok.startsWith('**') && tok.endsWith('**')) return <strong key={i} className="font-semibold text-ink">{tok.slice(2, -2)}</strong>;
+    if (tok.startsWith('`') && tok.endsWith('`')) return <code key={i} className="rounded bg-orchid-mist px-1.5 py-0.5 text-xs font-medium text-orchid-deep">{tok.slice(1, -1)}</code>;
+    return <span key={i}>{tok}</span>;
+  });
+}
+
+function RichAnswer({ text }: { text: string }) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  return (
+    <div className="space-y-2 text-sm leading-relaxed text-ink">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <div key={i} className="h-0.5" />;
+        if (/^#{1,3}\s+/.test(line)) {
+          return <h4 key={i} className="pt-1 text-sm font-bold text-bridge-darkest">{renderInlineMd(line.replace(/^#{1,3}\s+/, ''))}</h4>;
+        }
+        if (/^(example|analogy|উদাহরণ)\s*[:：]/i.test(line)) {
+          return (
+            <div key={i} className="rounded-btn border border-orchid/40 bg-orchid-mist/70 px-3 py-2 text-xs leading-relaxed text-ink">
+              <span className="mr-1.5 inline-flex items-center gap-1 font-bold uppercase tracking-wide text-orchid-deep">
+                <Icon name="lightbulb" className="!text-sm" /> Example:
+              </span>
+              {renderInlineMd(line.replace(/^(example|analogy|উদাহরণ)\s*[:：]\s*/i, ''))}
+            </div>
+          );
+        }
+        if (/^[-*•]\s+/.test(line)) {
+          return (
+            <div key={i} className="flex items-start gap-2 pl-0.5">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-bridge" />
+              <p className="flex-1">{renderInlineMd(line.replace(/^[-*•]\s+/, ''))}</p>
+            </div>
+          );
+        }
+        if (/^\d+[.)]\s+/.test(line)) {
+          const num = line.match(/^(\d+)/)?.[1];
+          return (
+            <div key={i} className="flex items-start gap-2 pl-0.5">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-bridge-mist text-[11px] font-bold text-bridge-deep">{num}</span>
+              <p className="flex-1">{renderInlineMd(line.replace(/^\d+[.)]\s+/, ''))}</p>
+            </div>
+          );
+        }
+        return <p key={i}>{renderInlineMd(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+function AnswerBubble({
+  msg,
+  busy,
+  onFollowUp,
+}: {
+  msg: Msg;
+  busy: boolean;
+  onFollowUp: (q: string) => void;
+}) {
+  const [openCite, setOpenCite] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+
+  const copy = async () => {
+    const full = msg.takeaway ? `${msg.takeaway}\n\n${msg.a}` : msg.a;
+    await navigator.clipboard.writeText(full);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  const speak = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(msg.a.replace(/[#*`]/g, ''));
+    u.onend = () => setSpeaking(false);
+    u.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(u);
+  };
+
+  const followUps = msg.follow_ups?.length
+    ? msg.follow_ups
+    : msg.grounded
+      ? ['Explain that even more simply', 'Give me an example from the note', 'Quiz me on this']
+      : [];
+
+  return (
+    <div className="flex items-start gap-3">
+      <Avatar />
+      <div className="w-full max-w-2xl space-y-2.5 rounded-card rounded-tl-sm border border-blush-border bg-white p-4 shadow-sm">
+        {!msg.grounded ? (
+          <div className="space-y-1 text-sm text-ink">
+            <p className="font-semibold text-amber-800">Not found in this note</p>
+            <p className="text-ink-soft">I couldn&rsquo;t find that in the selected notes. Try rephrasing, asking a broader question, or picking another note.</p>
+          </div>
+        ) : (
+          <>
+            {msg.takeaway && (
+              <div className="rounded-btn border border-bridge/30 bg-bridge-mist/80 px-3 py-2 text-xs font-semibold text-bridge-darkest">
+                <span className="mr-1.5 uppercase tracking-wide text-bridge-deep">Key takeaway:</span>
+                {msg.takeaway}
+              </div>
+            )}
+
+            <RichAnswer text={msg.a} />
+
+            {/* Action bar */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-blush-border/70 pt-2.5">
+              <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1 rounded-btn border border-blush-border px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-bridge hover:text-bridge-deep">
+                <Icon name={copied ? 'check' : 'content_copy'} className="!text-sm" /> {copied ? 'Copied!' : 'Copy'}
+              </button>
+              <button type="button" onClick={speak} className="inline-flex items-center gap-1 rounded-btn border border-blush-border px-2.5 py-1 text-xs font-semibold text-ink-soft hover:border-bridge hover:text-bridge-deep">
+                <Icon name={speaking ? 'stop_circle' : 'volume_up'} className="!text-sm" /> {speaking ? 'Stop' : 'Listen'}
+              </button>
+              {msg.citations.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5" aria-label="Sources">
+                  {msg.citations.map((c) => {
+                    const active = openCite === c.chunk_id;
+                    return (
+                      <button
+                        key={c.chunk_id}
+                        type="button"
+                        onClick={() => setOpenCite(active ? null : c.chunk_id)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
+                          active ? 'bg-bridge-deep text-white' : 'bg-bridge-mist text-bridge-deep hover:bg-bridge/20'
+                        }`}
+                      >
+                        <Icon name="menu_book" className="!text-xs" />
+                        {c.section != null ? `Part ${c.section}` : c.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Inline source preview when a citation chip is clicked */}
+            {openCite && (
+              <div className="rounded-btn border border-bridge/30 bg-blush-page p-3 text-xs leading-relaxed text-ink-soft">
+                {(() => {
+                  const found = msg.citations.find((c) => c.chunk_id === openCite);
+                  if (!found) return null;
+                  return (
+                    <>
+                      <p className="mb-1 font-semibold text-bridge-deep">{found.title}{found.section != null && ` · Part ${found.section}`}</p>
+                      <p>&ldquo;{found.snippet}…&rdquo;</p>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Follow-up suggestions */}
+            {followUps.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Keep exploring</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {followUps.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onFollowUp(f)}
+                      className="rounded-full border border-orchid/40 bg-orchid-mist/70 px-3 py-1 text-xs font-semibold text-orchid-deep transition hover:bg-orchid hover:text-ink disabled:opacity-50"
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function Quiz({ questions }: { questions: Question[] }) {
   const [i, setI] = useState(0);
@@ -100,7 +280,7 @@ export default function AiAssistant() {
     if (!q || !target) return;
     run(async () => {
       const d = (await api.post('/ai/ask', { question: q, ...target })).data.data;
-      setChat((c) => [...c, { q, a: d.answer, grounded: d.grounded, citations: d.citations ?? [] }]); setQuestion('');
+      setChat((c) => [...c, { q, a: d.answer, grounded: d.grounded, takeaway: d.takeaway, follow_ups: d.follow_ups ?? [], citations: d.citations ?? [] }]); setQuestion('');
     });
   };
   const generate = (type: 'summary' | 'quiz') => run(async () => {
@@ -180,13 +360,21 @@ export default function AiAssistant() {
               {chat.map((m, n) => (
                 <div key={n} className="space-y-3">
                   <p className="ml-auto w-fit max-w-lg rounded-card rounded-br-sm bg-bridge-deep px-4 py-3 text-white">{m.q}</p>
-                  <div className="flex items-start gap-3"><Avatar />
-                    <div className="max-w-xl space-y-2 rounded-card rounded-tl-sm border border-blush-border bg-white px-4 py-3">
-                      {m.grounded ? <p className="whitespace-pre-wrap">{m.a}</p> : <p>I couldn't find that in the selected notes. Try rephrasing, or pick a different note.</p>}
-                      {m.grounded && m.citations.length > 0 && <ul className="flex flex-wrap gap-2" aria-label="Sources">{m.citations.map((c) => (
-                        <li key={c.chunk_id} title={c.snippet} className="rounded-full bg-bridge-mist px-2.5 py-1 text-xs font-semibold text-bridge-deep">{c.title}{c.section != null && ` · part ${c.section}`}</li>))}</ul>}
-                    </div></div></div>))}
-              {busy && <div className="flex items-center gap-3"><Avatar /><p className="text-ink-soft" role="status">Reading the note…</p></div>}
+                  <AnswerBubble msg={m} busy={busy} onFollowUp={(nextQ) => ask(undefined, nextQ)} />
+                </div>))}
+              {busy && (
+                <div className="flex items-center gap-3">
+                  <Avatar />
+                  <div className="flex items-center gap-2 rounded-card border border-blush-border bg-white px-4 py-3 text-sm text-ink-soft" role="status">
+                    <span>Thinking from your note</span>
+                    <span className="flex gap-1">
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orchid-deep [animation-delay:0ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orchid-deep [animation-delay:150ms]" />
+                      <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orchid-deep [animation-delay:300ms]" />
+                    </span>
+                  </div>
+                </div>
+              )}
               <div ref={end} />
             </div>
             <form onSubmit={ask} className="flex gap-2 border-t border-blush-border p-4">
